@@ -2,8 +2,11 @@
 namespace Crm\InvoicesModule\Gateways;
 
 use Crm\PaymentsModule\Models\Gateways\GatewayAbstract;
+use Crm\PaymentsModule\Models\Gateways\PaymentInstrumentEnum;
+use Crm\PaymentsModule\Models\Gateways\PaymentInstrumentInterface;
+use Nette\Database\Table\ActiveRow;
 
-class ProformaInvoice extends GatewayAbstract
+class ProformaInvoice extends GatewayAbstract implements PaymentInstrumentInterface
 {
     public const GATEWAY_CODE = 'proforma_invoice';
 
@@ -30,5 +33,10 @@ class ProformaInvoice extends GatewayAbstract
     public function complete($payment): ?bool
     {
         return true;
+    }
+
+    public function getPaymentInstrument(ActiveRow $payment): PaymentInstrumentEnum
+    {
+        return PaymentInstrumentEnum::BankTransfer;
     }
 }
