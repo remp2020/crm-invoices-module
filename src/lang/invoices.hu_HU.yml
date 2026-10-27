@@ -8,6 +8,7 @@ frontend:
         generate: Számla létrehozása
         system_error: Rendszerhiba! Kérlek, vedd fel a kapcsolatot a műszaki támogatással!
         download: Számla letöltése
+        download_xml: XML számla letöltése
         invoice_details: Számlázási adatok
 
         edit: Számla szerkesztése
@@ -186,6 +187,10 @@ form:
         placeholder: A tétel neve
 invoice_template:
     title: Számla
+    preview:
+        watermark: ELŐNÉZET
+        title: Számla előnézete
+        note: 'Ez a dokumentum csak a számla előnézete, nem adóügyi bizonylat. A számla a csatolt XML formátumú elektronikus dokumentum.'
     date_issued: A számla kiállításának időpontja
     company_tax_id: DIČ (adószám)
     company_vat_id: IČ DPH (áfás adószám)

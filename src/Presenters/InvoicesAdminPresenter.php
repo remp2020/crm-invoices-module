@@ -8,6 +8,7 @@ use Crm\ApplicationModule\Hermes\HermesMessage;
 use Crm\ApplicationModule\UI\Form;
 use Crm\InvoicesModule\Forms\ChangeInvoiceFormFactory;
 use Crm\InvoicesModule\Forms\ChangeInvoiceItemsFormFactory;
+use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceSandbox;
@@ -67,6 +68,28 @@ class InvoicesAdminPresenter extends AdminPresenter
         }
 
         $this->sendResponse($pdf);
+    }
+
+    /**
+     * @admin-access-level read
+     */
+    public function actionDownloadInvoiceXml($id)
+    {
+        $payment = $this->paymentsRepository->find($id);
+        if (!$payment) {
+            throw new BadRequestException();
+        }
+
+        try {
+            $xml = $this->invoiceGenerator->generateInvoiceXmlAsString($payment);
+        } catch (InvoiceGenerationException $e) {
+            throw new BadRequestException($e->getMessage(), previous: $e);
+        }
+
+        $httpResponse = $this->getHttpResponse();
+        $httpResponse->setContentType('application/xml', 'utf-8');
+        $httpResponse->setHeader('Content-Disposition', 'attachment; filename="' . $payment->invoice->invoice_number->number . '.xml"');
+        $this->sendResponse(new TextResponse($xml));
     }
 
     /**

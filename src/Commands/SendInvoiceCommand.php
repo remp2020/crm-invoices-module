@@ -79,11 +79,7 @@ class SendInvoiceCommand extends Command
         }
 
         // not catching exceptions; show them to runner with trace & message (this command is always run manually)
-        $attachment = $this->invoiceGenerator->renderInvoiceMailAttachment($payment);
-        if (!$attachment) {
-            $output->writeln("<error>Attachment with invoice was not generated for payment: {$payment->variable_symbol}</error>");
-            return Command::FAILURE;
-        }
+        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
 
         $this->emitter->emit(new NotificationEvent(
             $this->emitter,
@@ -91,7 +87,7 @@ class SendInvoiceCommand extends Command
             $templateCode,
             [],
             null,
-            [$attachment],
+            $attachments,
         ));
 
         $output->writeln("Sent invoice <info>{$payment->invoice->invoice_number->number}</info> as an attachment of <info>{$templateCode}</info> to <info>{$payment->user->email}</info>.");

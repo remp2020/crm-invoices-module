@@ -8,6 +8,11 @@
         <i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}
       </a>
     </li>
+    <li n:if="$xmlDownloadable">
+      <a href="{plink :Invoices:InvoicesAdmin:downloadInvoiceXml $payment->id}">
+        <i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}
+      </a>
+    </li>
     <li n:if="isset($payment->invoice_id)">
       <a href="{plink :Invoices:InvoicesAdmin:edit $payment->invoice->id}">
         <i class="fa fa-edit"></i> {_invoices.frontend.invoice_button.edit}

@@ -110,14 +110,27 @@
         .vs {
             font-size: 1.8em;
         }
+
+        .preview_note {
+            margin-bottom: 20px;
+            padding: 10px;
+            border: 2px solid #b00c28;
+            color: #b00c28;
+            font-weight: 700;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
 
+    <div n:if="$isPreview" class="preview_note">
+        {_'invoices.invoice_template.preview.note'}
+    </div>
+
     <div class="cell-xs-6 float">
         <div>
             <div class="invoice_title">
-                {_'invoices.invoice_template.title'}
+                {if $isPreview}{_'invoices.invoice_template.preview.title'}{else}{_'invoices.invoice_template.title'}{/if}
             </div>
             <div class="invoice_number">
                 {$invoice->invoice_number->number}

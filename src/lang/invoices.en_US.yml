@@ -10,6 +10,7 @@ frontend:
         system_error: System failure! Please contact tech support!
         invoice: invoice
         download: Download invoice
+        download_xml: Download XML invoice
         edit: Edit invoice
         invoice_details: Invoice details
 
@@ -193,6 +194,10 @@ form:
 
 invoice_template:
     title: Invoice
+    preview:
+        watermark: PREVIEW
+        title: Invoice preview
+        note: 'This document is only a preview of the invoice and is not a tax document. The invoice is the attached electronic document in XML format.'
     date_issued: Issue date
     date_due: Due date
     date_delivered: Date of delivery

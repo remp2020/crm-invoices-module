@@ -150,6 +150,22 @@ invoicesPreNotificationEventHandler:
         - enableForNotificationHermesTypes('new-subscription', 'payment-status-change', 'some-other-hermes-message')
 ```  
 
+## Electronic invoices (PEPPOL BIS Billing 3.0)
+
+Module can generate electronic invoices in [PEPPOL BIS Billing 3.0](https://docs.peppol.eu/poacc/billing/3.0/) (UBL 2.1) format. The feature is disabled by default. To enable it, configure the date from which the electronic invoices should be issued:
+
+```neon
+peppolInvoiceGenerator:
+    setup:
+        - setEnabledFrom('2027-01-01')
+```
+
+Electronic invoice is generated for invoices issued on or after the configured date to domestic buyers (buyer's country is the default country) with company ID (`buyer_id`). Foreign buyers, including reverse-charge invoices, are excluded. Currently only Slovak entities are supported; they are identified within PEPPOL network by DIČ (scheme `0245`). If buyer's DIČ is missing, electronic invoice is not generated.
+
+Payment means (UNTDID 4461 code) of the invoice is based on the payment instrument declared by the payment gateway (see `PaymentInstrumentInterface` in PaymentsModule): card (`48`), bank transfer (`30`, including supplier's IBAN) or online payment service (`68`). Payments of gateways not declaring the instrument are marked as mutually defined (`ZZZ`).
+
+When electronic invoice is applicable, `InvoiceGenerator::renderInvoiceMailAttachments()` returns both XML and PDF attachments. The XML invoice is the legally binding document; the PDF is marked as a preview (watermark and `$isPreview` template variable).
+
 ## Components
 
 **DownloadReceiptButton**

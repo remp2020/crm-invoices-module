@@ -10,6 +10,7 @@ frontend:
         system_error: Systémová chyba! Prosím kontaktujte technickú podporu!
         invoice: Faktúra
         download: Stiahnuť faktúru
+        download_xml: Stiahnuť XML faktúru
         edit: Upraviť faktúru
         invoice_details: Fakturačné údaje
 
@@ -196,6 +197,10 @@ form:
 
 invoice_template:
     title: Faktúra
+    preview:
+        watermark: NÁHĽAD
+        title: Náhľad faktúry
+        note: 'Tento dokument je iba náhľadom faktúry a nie je daňovým dokladom. Faktúrou je priložený elektronický dokument vo formáte XML.'
     date_issued: Dátum vyhotovenia
     date_due: Dátum splatnosti
     date_delivered: Dátum dodania tovaru/služby

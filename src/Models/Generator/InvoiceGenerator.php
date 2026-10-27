@@ -42,6 +42,7 @@ class InvoiceGenerator
         RedisClientFactory $redisClientFactory,
         private readonly AddressesRepository $addressesRepository,
         private readonly VatProcessor $vatProcessor,
+        private readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
     ) {
         $this->redisClientFactory = $redisClientFactory;
     }
@@ -183,7 +184,7 @@ class InvoiceGenerator
     /**
      * @throws InvoiceGenerationException
      */
-    private function renderInvoice(ActiveRow $payment): PdfResponse
+    private function renderInvoice(ActiveRow $payment, bool $isPreview = false): PdfResponse
     {
         $locale = Locale::getPrimaryLanguage($this->translator->getLocale());
         $invoice = $this->invoicesRepository->find($payment->invoice_id);
@@ -199,6 +200,7 @@ class InvoiceGenerator
                 'config' => $this->applicationConfig,
                 'params' => $this->templateParams,
                 'reverseCharge' => $this->vatProcessor->isReverseChargePayment($payment),
+                'isPreview' => $isPreview,
             ],
         );
 
@@ -217,7 +219,25 @@ class InvoiceGenerator
         }
         $pdf->mpdfConfig['tempDir'] = $this->getTempDir();
 
+        if ($isPreview) {
+            $mpdf = $pdf->getMPDF();
+            $mpdf->SetWatermarkText($this->translator->translate('invoices.invoice_template.preview.watermark'), 0.1);
+            $mpdf->showWatermarkText = true;
+        }
+
         return $pdf;
+    }
+
+    /**
+     * @deprecated Use renderInvoiceMailAttachments() for mail attachments (includes electronic invoice if applicable),
+     *     or renderInvoicePDFAttachment() if you need only the PDF file.
+     *
+     * @throws PaymentNotInvoiceableException
+     * @throws InvoiceGenerationException|RedisClientTraitException|MpdfException
+     */
+    public function renderInvoiceMailAttachment(ActiveRow $payment): array
+    {
+        return $this->renderInvoicePDFAttachment($payment);
     }
 
     /**
@@ -225,13 +245,11 @@ class InvoiceGenerator
      *
      * If invoice isn't generated for payment and user allowed invoicing, invoice will be generated and linked to payment.
      *
-     * @param ActiveRow $payment
-     *
-     * @return array
+     * @return array{file: string, content: string, mime_type: string}
      * @throws PaymentNotInvoiceableException
      * @throws InvoiceGenerationException|RedisClientTraitException|MpdfException
      */
-    public function renderInvoiceMailAttachment(ActiveRow $payment): array
+    public function renderInvoicePDFAttachment(ActiveRow $payment): array
     {
         if (!$payment->invoice_id) {
             $this->generate($payment->user, $payment);
@@ -243,6 +261,53 @@ class InvoiceGenerator
             'content' => $this->generateInvoiceAsString($payment),
             'mime_type' => 'application/pdf',
         ];
+    }
+
+    /**
+     * @return array<array{file: string, content: string, mime_type: string}>
+     * @throws PaymentNotInvoiceableException
+     * @throws InvoiceGenerationException|RedisClientTraitException|MpdfException
+     */
+    public function renderInvoiceMailAttachments(ActiveRow $payment): array
+    {
+        if (!$payment->invoice_id) {
+            $this->generate($payment->user, $payment);
+            $payment = $this->paymentsRepository->find($payment->id); // refresh the instance to get invoice ID
+        }
+
+        $invoice = $this->invoicesRepository->find($payment->invoice_id);
+        if (!$invoice || !$this->peppolInvoiceGenerator->isApplicable($invoice)) {
+            return [$this->renderInvoicePDFAttachment($payment)];
+        }
+
+        return [
+            [
+                'file' => $payment->variable_symbol . '.pdf',
+                'content' => $this->renderInvoice($payment, true)->toString(),
+                'mime_type' => 'application/pdf',
+            ],
+            [
+                'file' => $payment->variable_symbol . '.xml',
+                'content' => $this->peppolInvoiceGenerator->generate($invoice),
+                'mime_type' => 'application/xml',
+            ],
+        ];
+    }
+
+    /**
+     * Generates electronic (PEPPOL) invoice and returns contents as string. Invoice must be already generated and linked
+     * to payment.
+     *
+     * @throws InvoiceGenerationException
+     */
+    public function generateInvoiceXmlAsString(ActiveRow $payment): string
+    {
+        $invoice = $payment->invoice;
+        if ($invoice === null || !$this->peppolInvoiceGenerator->isApplicable($invoice)) {
+            throw new InvoiceGenerationException("Electronic invoice cannot be generated for payment VS {$payment->variable_symbol}.");
+        }
+
+        return $this->peppolInvoiceGenerator->generate($invoice);
     }
 
     /**

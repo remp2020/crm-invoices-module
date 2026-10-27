@@ -2,6 +2,7 @@ frontend:
     invoice_button:
         invoice: Rechnung
         download: Rechnung herunterladen
+        download_xml: XML-Rechnung herunterladen
         edit: Rechnung bearbeiten
         no_invoice: Keine Rechnung
         invoice_details: Rechnungsdetails
@@ -178,6 +179,10 @@ form:
         placeholder: Artikelname
 invoice_template:
     title: Rechnung
+    preview:
+        watermark: VORSCHAU
+        title: Rechnungsvorschau
+        note: 'Dieses Dokument ist nur eine Vorschau der Rechnung und kein Steuerbeleg. Die Rechnung ist das beigefügte elektronische Dokument im XML-Format.'
     date_issued: Ausstellungsdatum
     date_due: Fälligkeitsdatum
     date_delivered: Lieferdatum

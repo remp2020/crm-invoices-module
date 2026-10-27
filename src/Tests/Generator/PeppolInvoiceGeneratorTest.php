@@ -1,0 +1,381 @@
+<?php
+
+namespace Crm\InvoicesModule\Tests\Generator;
+
+use Crm\ApplicationModule\Repositories\ConfigCategoriesRepository;
+use Crm\ApplicationModule\Repositories\ConfigsRepository;
+use Crm\ApplicationModule\Seeders\ConfigsSeeder as ApplicationConfigsSeeder;
+use Crm\ApplicationModule\Tests\DatabaseTestCase;
+use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
+use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
+use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
+use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
+use Crm\InvoicesModule\Repositories\InvoicesRepository;
+use Crm\InvoicesModule\Seeders\AddressTypesSeeder;
+use Crm\InvoicesModule\Seeders\ConfigsSeeder;
+use Crm\PaymentsModule\Models\Gateways\BankTransfer;
+use Crm\PaymentsModule\Models\Gateways\Comfortpay;
+use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
+use Crm\PaymentsModule\Models\PaymentItem\DonationPaymentItem;
+use Crm\PaymentsModule\Models\PaymentItem\PaymentItemContainer;
+use Crm\PaymentsModule\Repositories\PaymentGatewaysRepository;
+use Crm\PaymentsModule\Repositories\PaymentItemsRepository;
+use Crm\PaymentsModule\Repositories\PaymentMetaRepository;
+use Crm\PaymentsModule\Repositories\PaymentsRepository;
+use Crm\UsersModule\Models\Auth\UserManager;
+use Crm\UsersModule\Repositories\AddressTypesRepository;
+use Crm\UsersModule\Repositories\AddressesRepository;
+use Crm\UsersModule\Repositories\CountriesRepository;
+use Crm\UsersModule\Repositories\UsersRepository;
+use Nette\Database\Table\ActiveRow;
+use Nette\Utils\DateTime;
+use SimpleXMLElement;
+
+class PeppolInvoiceGeneratorTest extends DatabaseTestCase
+{
+    private InvoiceGenerator $invoiceGenerator;
+    private PeppolInvoiceGenerator $peppolInvoiceGenerator;
+    private PaymentsRepository $paymentsRepository;
+    private CountriesRepository $countriesRepository;
+
+    protected function requiredRepositories(): array
+    {
+        return [
+            AddressesRepository::class,
+            AddressTypesRepository::class,
+            ConfigCategoriesRepository::class,
+            ConfigsRepository::class,
+            CountriesRepository::class,
+            InvoiceItemsRepository::class,
+            InvoiceNumbersRepository::class,
+            InvoicesRepository::class,
+            PaymentGatewaysRepository::class,
+            PaymentItemsRepository::class,
+            PaymentMetaRepository::class,
+            PaymentsRepository::class,
+            UsersRepository::class,
+        ];
+    }
+
+    protected function requiredSeeders(): array
+    {
+        return [
+            AddressTypesSeeder::class,
+            ApplicationConfigsSeeder::class,
+            ConfigsSeeder::class,
+        ];
+    }
+
+    public function setUp(): void
+    {
+        parent::setUp();
+
+        $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
+        $this->peppolInvoiceGenerator = $this->inject(PeppolInvoiceGenerator::class);
+        $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
+        $this->countriesRepository = $this->getRepository(CountriesRepository::class);
+
+        $this->countriesRepository->add('SK', 'Slovensko', null);
+        $this->countriesRepository->add('CZ', 'Česko', null);
+
+        $configsRepository = $this->getRepository(ConfigsRepository::class);
+        $supplierConfigs = [
+            'supplier_name' => 'Test supplier s.r.o.',
+            'supplier_address' => 'Supplier street 1',
+            'supplier_city' => 'Bratislava',
+            'supplier_zip' => '81101',
+            'supplier_id' => '12345678',
+            'supplier_tax_id' => '2020123456',
+            'supplier_vat_id' => 'SK2020123456',
+            'supplier_iban' => 'SK31 1200 0000 1987 4263 7541',
+            'business_register_detail' => 'Spoločnosť zapísaná v OR Mestského súdu Bratislava III, oddiel Sro, vložka č. 12345/B',
+        ];
+        foreach ($supplierConfigs as $name => $value) {
+            $config = $configsRepository->findBy('name', $name);
+            $configsRepository->update($config, ['value' => $value]);
+        }
+    }
+
+    public function tearDown(): void
+    {
+        $this->peppolInvoiceGenerator->setEnabledFrom(null);
+        parent::tearDown();
+    }
+
+    public function testNotApplicableIfDisabled(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testNotApplicableBeforeEnabledFrom(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $this->peppolInvoiceGenerator->setEnabledFrom('+1 day');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testTotalsMatchPaidAmount(): void
+    {
+        // 7.99 / 1.23 = 6.4959 => net 6.50; 6.50 * 23% = 1.495 would round VAT to 1.50 and total to 8.00
+        $invoice = $this->createInvoice(
+            companyId: '87654321',
+            companyTaxId: '2021987654',
+            items: [new DonationPaymentItem('Subscription', 7.99, 23)],
+        );
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertEquals(6.50, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount')[0]);
+        $this->assertEquals(1.49, (float) $xml->xpath('/inv:Invoice/cac:TaxTotal/cbc:TaxAmount')[0]);
+        $this->assertEquals(7.99, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount')[0]);
+        $this->assertEquals(7.99, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:PrepaidAmount')[0]);
+    }
+
+    public function testPaymentMeansFallback(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertSame('ZZZ', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
+        $this->assertSame($invoice->variable_symbol, (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentID')[0]);
+        $this->assertEmpty($xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount'));
+    }
+
+    public function testPaymentMeansCard(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: Comfortpay::GATEWAY_CODE);
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertSame('48', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
+        $this->assertEmpty($xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount'));
+    }
+
+    public function testPaymentMeansCreditTransfer(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: BankTransfer::GATEWAY_CODE);
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertSame('30', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
+        $this->assertSame('SK3112000000198742637541', (string) $xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID')[0]);
+    }
+
+    public function testPaymentMeansCreditTransferWithoutIban(): void
+    {
+        $configsRepository = $this->getRepository(ConfigsRepository::class);
+        $config = $configsRepository->findBy('name', 'supplier_iban');
+        $configsRepository->update($config, ['value' => null]);
+
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: BankTransfer::GATEWAY_CODE);
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertSame('ZZZ', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
+        $this->assertEmpty($xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount'));
+    }
+
+    public function testGenerateInvoiceXmlAsString(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $xml = $this->parse($this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch()));
+        $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
+    }
+
+    public function testGenerateInvoiceXmlAsStringNotApplicable(): void
+    {
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $this->expectException(InvoiceGenerationException::class);
+        $this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch());
+    }
+
+    public function testNotApplicableWithoutCompanyId(): void
+    {
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: '2021987654');
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testNotApplicableWithoutEndpoint(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: null);
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testGenerate(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', companyVatId: 'SK2021987654');
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->assertTrue($this->peppolInvoiceGenerator->isApplicable($invoice));
+
+        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+
+        $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
+        $this->assertSame('380', (string) $xml->xpath('//cbc:InvoiceTypeCode')[0]);
+
+        $supplierEndpoint = $xml->xpath('//cac:AccountingSupplierParty/cac:Party/cbc:EndpointID')[0];
+        $this->assertSame('2020123456', (string) $supplierEndpoint);
+        $this->assertSame('0245', (string) $supplierEndpoint['schemeID']);
+
+        $buyerEndpoint = $xml->xpath('//cac:AccountingCustomerParty/cac:Party/cbc:EndpointID')[0];
+        $this->assertSame('2021987654', (string) $buyerEndpoint);
+        $this->assertSame('0245', (string) $buyerEndpoint['schemeID']);
+        $supplierCompanyId = $xml->xpath('//cac:AccountingSupplierParty//cac:PartyLegalEntity/cbc:CompanyID')[0];
+        $this->assertSame('12345678', (string) $supplierCompanyId);
+        $this->assertSame('0158', (string) $supplierCompanyId['schemeID']);
+        $this->assertSame(
+            'Spoločnosť zapísaná v OR Mestského súdu Bratislava III, oddiel Sro, vložka č. 12345/B',
+            (string) $xml->xpath('//cac:AccountingSupplierParty//cac:PartyLegalEntity/cbc:CompanyLegalForm')[0],
+        );
+        $this->assertEmpty($xml->xpath('//cac:AccountingCustomerParty//cac:PartyLegalEntity/cbc:CompanyLegalForm'));
+        $buyerCompanyId = $xml->xpath('//cac:AccountingCustomerParty//cac:PartyLegalEntity/cbc:CompanyID')[0];
+        $this->assertSame('87654321', (string) $buyerCompanyId);
+        $this->assertSame('0158', (string) $buyerCompanyId['schemeID']);
+        $this->assertSame('SK2021987654', (string) $xml->xpath('//cac:AccountingCustomerParty//cac:PartyTaxScheme/cbc:CompanyID')[0]);
+
+        $lines = $xml->xpath('//cac:InvoiceLine');
+        $this->assertCount(2, $lines);
+        $this->assertSame('Support 1', (string) $xml->xpath('//cac:InvoiceLine[1]/cac:Item/cbc:Name')[0]);
+        $this->assertSame('S', (string) $xml->xpath('//cac:InvoiceLine[1]//cac:ClassifiedTaxCategory/cbc:ID')[0]);
+
+        // 2 x 10.00 net @ 23% + 1 x 5.00 net @ 0%
+        $this->assertEquals(4.60, (float) $xml->xpath('/inv:Invoice/cac:TaxTotal/cbc:TaxAmount')[0]);
+        $this->assertEquals(25.00, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount')[0]);
+        $this->assertEquals(29.60, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:TaxInclusiveAmount')[0]);
+        $this->assertEquals(29.60, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:PrepaidAmount')[0]);
+        $this->assertEquals(0, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:PayableAmount')[0]);
+    }
+
+    public function testNotApplicableForForeignBuyer(): void
+    {
+        $invoice = $this->createInvoice(
+            companyId: '12345678',
+            companyTaxId: '1234567890',
+            companyVatId: 'CZ12345678',
+            countryCode: 'CZ',
+        );
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testNotApplicableForReverseCharge(): void
+    {
+        $invoice = $this->createInvoice(
+            companyId: '12345678',
+            companyTaxId: '1234567890',
+            companyVatId: 'CZ12345678',
+            countryCode: 'CZ',
+            reverseCharge: true,
+        );
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+
+        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+    }
+
+    public function testMailAttachmentsWithElectronicInvoice(): void
+    {
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $payment = $invoice->related('payments')->fetch();
+
+        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
+
+        $this->assertCount(2, $attachments);
+        $this->assertSame($payment->variable_symbol . '.pdf', $attachments[0]['file']);
+        $this->assertSame($payment->variable_symbol . '.xml', $attachments[1]['file']);
+    }
+
+    public function testMailAttachmentsWithoutElectronicInvoice(): void
+    {
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
+        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $payment = $invoice->related('payments')->fetch();
+
+        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
+
+        $this->assertCount(1, $attachments);
+        $this->assertSame($payment->variable_symbol . '.pdf', $attachments[0]['file']);
+    }
+
+    private function createInvoice(
+        ?string $companyId,
+        ?string $companyTaxId,
+        ?string $companyVatId = null,
+        string $countryCode = 'SK',
+        bool $reverseCharge = false,
+        ?array $items = null,
+        string $paymentGatewayCode = 'test',
+    ): ActiveRow {
+        $userManager = $this->inject(UserManager::class);
+        $user = $userManager->addNewUser('peppol@example.com', false, 'unknown', null, false);
+        $this->getRepository(UsersRepository::class)->update($user, ['invoice' => true]);
+
+        $this->getRepository(AddressesRepository::class)->add(
+            $user,
+            'invoice',
+            'Someone',
+            'Somewhat',
+            'Buyer street',
+            '42',
+            'Košice',
+            '04001',
+            $this->countriesRepository->findByIsoCode($countryCode)->id,
+            null,
+            'Buyer company s.r.o.',
+            $companyId,
+            $companyTaxId,
+            $companyVatId,
+        );
+
+        $vat = $reverseCharge ? 0 : 23;
+        $items ??= [
+            new DonationPaymentItem('Support 1', $reverseCharge ? 10 : 12.30, $vat, count: 2),
+            new DonationPaymentItem('Support 2', 5, 0),
+        ];
+        $paymentItemContainer = (new PaymentItemContainer())->addItems($items);
+
+        $paymentGateway = $this->getRepository(PaymentGatewaysRepository::class)->add($paymentGatewayCode, $paymentGatewayCode);
+        $payment = $this->paymentsRepository->add(
+            null,
+            $paymentGateway,
+            $user,
+            $paymentItemContainer,
+            null,
+            $paymentItemContainer->totalPrice(),
+        );
+        $this->paymentsRepository->updateStatus($payment, PaymentStatusEnum::Paid->value);
+        $this->paymentsRepository->update($payment, ['paid_at' => new DateTime()]);
+        $payment = $this->paymentsRepository->find($payment->id);
+
+        if ($reverseCharge) {
+            $this->getRepository(PaymentMetaRepository::class)->add($payment, 'vat_mode', 'b2b_reverse_charge');
+        }
+
+        $this->invoiceGenerator->generate($user, $this->paymentsRepository->find($payment->id));
+
+        return $this->paymentsRepository->find($payment->id)->invoice;
+    }
+
+    private function parse(string $xml): SimpleXMLElement
+    {
+        $element = new SimpleXMLElement($xml);
+        $element->registerXPathNamespace('inv', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+        $element->registerXPathNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+        $element->registerXPathNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+        return $element;
+    }
+}

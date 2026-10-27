@@ -18,6 +18,6 @@ class PaymentInvoiceProvider implements PaymentInvoiceProviderInterface
 
     public function provide(ActiveRow $payment)
     {
-        return $this->invoiceGenerator->renderInvoiceMailAttachment($payment);
+        return $this->invoiceGenerator->renderInvoicePDFAttachment($payment);
     }
 }
