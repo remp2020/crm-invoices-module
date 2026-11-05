@@ -32,6 +32,7 @@ frontend:
     change_invoice_details:
         submit: Speichern
         invoice: Ich benötige eine Rechnung
+        invoice_address_not_removed: "Die Rechnungsstellung wurde deaktiviert, aber die Rechnungsadresse konnte nicht entfernt werden."
         street:
             required: Straße ist erforderlich
             placeholder: Straße ausfüllen
@@ -68,6 +69,7 @@ frontend:
             placeholder: z.B. DE012345678
             required: Umsatzsteuer-ID ist erforderlich
         success: Ihre Adresse wurde erfolgreich geändert.
+        success_invoice_disabled: Die Rechnungsstellung wurde deaktiviert.
         warning: "Sie können eine Rechnung nur innerhalb von 14 Tagen nach Zahlung erzeugen. Klicken Sie <a href='%link%' style='text-decoration: underline;'>hier</a>, um eine Rechnung zu erzeugen."
         country_id:
             label: Land

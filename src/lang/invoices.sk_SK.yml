@@ -38,6 +38,7 @@ frontend:
     change_invoice_details:
         submit: Uložiť
         invoice: Chcem faktúru
+        invoice_address_not_removed: "Fakturácia bola vypnutá, ale fakturačnú adresu sa nepodarilo odstrániť."
         company_name:
             label: Názov firmy
             placeholder: názov firmy na faktúre
@@ -78,6 +79,7 @@ frontend:
             required: Krajina musí byť vyplnená
             foreign_country: "Pre informácie o doručení do zahraničia nás, prosím, kontaktujte na %contactEmail%"
         success: Vaša adresa bola úspešne zmenená.
+        success_invoice_disabled: Fakturácia bola vypnutá.
         warning: "Faktúru si môžete vygenerovať len do 14 dní po zaplatení. Pre vygenerovanie faktúr <a href='%link%' style='text-decoration: underline;'>kliknite sem</a>.
                   <br>Existujúce faktúry neboli zmenené. Ak potrebujete zmeniť už vygenerovanú faktúru, kontaktujte podporu na <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
     download_receipt:

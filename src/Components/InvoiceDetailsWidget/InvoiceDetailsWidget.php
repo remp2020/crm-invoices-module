@@ -40,6 +40,11 @@ class InvoiceDetailsWidget extends BaseLazyWidget
         $form = $this->changeInvoiceDetailsFormFactory->create($this->getPresenter()->user);
 
         $this->changeInvoiceDetailsFormFactory->onSuccess = function ($form, $user) {
+            if (!$user->invoice) {
+                $this->getPresenter()->flashMessage($this->translator->translate('invoices.frontend.change_invoice_details.success_invoice_disabled'));
+                $this->getPresenter()->redirect('this');
+            }
+
             $message = $this->translator->translate(
                 'invoices.frontend.change_invoice_details.warning',
                 [
