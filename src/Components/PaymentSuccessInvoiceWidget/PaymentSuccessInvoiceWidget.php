@@ -4,6 +4,7 @@ namespace Crm\InvoicesModule\Components\PaymentSuccessInvoiceWidget;
 
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\Models\Widget\PublicWidget;
 use Crm\ApplicationModule\UI\Form;
 use Crm\InvoicesModule\Forms\UserInvoiceFormFactory;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -19,6 +20,7 @@ use Nette\Database\Table\ActiveRow;
  *
  * @package Crm\InvoicesModule\Components
  */
+#[PublicWidget]
 class PaymentSuccessInvoiceWidget extends BaseLazyWidget
 {
     protected $templatePath = __DIR__ . DIRECTORY_SEPARATOR . 'payment_success_invoice_widget.latte';

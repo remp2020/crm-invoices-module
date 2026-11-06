@@ -6,9 +6,11 @@ namespace Crm\InvoicesModule\Components\InvoiceDetailsWidget;
 use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
+use Crm\ApplicationModule\Models\Widget\PublicWidget;
 use Crm\InvoicesModule\Forms\ChangeInvoiceDetailsFormFactory;
 use Nette\Localization\Translator;
 
+#[PublicWidget]
 class InvoiceDetailsWidget extends BaseLazyWidget
 {
     private $templateName = 'invoice_details_widget.latte';
