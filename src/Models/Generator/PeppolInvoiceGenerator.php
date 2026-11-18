@@ -64,6 +64,11 @@ class PeppolInvoiceGenerator
         $this->enabledFrom = $enabledFrom !== null ? new DateTime($enabledFrom) : null;
     }
 
+    public function getEnabledFrom(): ?DateTime
+    {
+        return $this->enabledFrom;
+    }
+
     /**
      * Returns true if electronic invoice should be generated for the invoice; that is the feature is enabled for
      * invoice's issue date and the invoice is issued to a domestic company (buyer has company ID and DIČ). Foreign
