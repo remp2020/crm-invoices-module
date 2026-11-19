@@ -15,11 +15,30 @@ final class PaymentInvoiceStatus
     public function __construct(
         public readonly ?BillingDataProviderInterface $billingProvider,
         public readonly bool $invoiceExists,
+        public readonly ?InvoiceIssueModeEnum $issueMode,
         public readonly bool $invoiceable,
         public readonly bool $periodExpired,
         public readonly bool $hasInvoiceAddress,
         public readonly ?string $blockedReasonKey,
     ) {
+    }
+
+    /**
+     * How the invoice was issued (if it exists) or will be issued (if it can be generated). Null if no invoice can be
+     * issued by the CRM.
+     */
+    public function getIssueMode(): ?InvoiceIssueModeEnum
+    {
+        return $this->issueMode;
+    }
+
+    /**
+     * The invoice has already been issued as an electronic (PEPPOL) invoice. XML is the tax document, no PDF is
+     * provided and the invoice must not be changed anymore.
+     */
+    public function isIssuedElectronically(): bool
+    {
+        return $this->invoiceExists && $this->issueMode === InvoiceIssueModeEnum::Electronic;
     }
 
     /**

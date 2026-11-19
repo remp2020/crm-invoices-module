@@ -4,10 +4,13 @@ namespace Crm\InvoicesModule\Presenters;
 
 use Contributte\PdfResponse\PdfResponse;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
+use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Nette\Application\BadRequestException;
+use Nette\Application\Responses\TextResponse;
 
 class InvoicesPresenter extends FrontendPresenter
 {
@@ -28,6 +31,13 @@ class InvoicesPresenter extends FrontendPresenter
             $this->sendResponse($status->billingProvider->generate($payment));
         }
 
+        if ($status->getIssueMode() === InvoiceIssueModeEnum::Electronic) {
+            if ($status->isGeneratable()) {
+                $this->invoiceGenerator->createInvoice($user, $payment);
+            }
+            $this->redirect('downloadInvoiceXml', $payment->id);
+        }
+
         $pdf = null;
         if ($status->invoiceExists) {
             $pdf = $this->invoiceGenerator->renderInvoicePDF($user, $payment);
@@ -41,6 +51,22 @@ class InvoicesPresenter extends FrontendPresenter
         }
 
         $this->sendResponse($pdf);
+    }
+
+    public function actionDownloadInvoiceXml($id)
+    {
+        [, $payment] = $this->getUserPayment($id);
+
+        try {
+            $xml = $this->invoiceGenerator->generateInvoiceXmlAsString($payment);
+        } catch (InvoiceGenerationException $e) {
+            throw new BadRequestException($e->getMessage(), previous: $e);
+        }
+
+        $httpResponse = $this->getHttpResponse();
+        $httpResponse->setContentType('application/xml', 'utf-8');
+        $httpResponse->setHeader('Content-Disposition', 'attachment; filename="' . $payment->invoice->invoice_number->number . '.xml"');
+        $this->sendResponse(new TextResponse($xml));
     }
 
     private function getUserPayment($id)

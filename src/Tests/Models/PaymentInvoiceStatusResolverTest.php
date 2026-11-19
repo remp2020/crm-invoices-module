@@ -2,6 +2,9 @@
 
 namespace Crm\InvoicesModule\Tests\Models;
 
+use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -17,10 +20,12 @@ use Crm\UsersModule\Repositories\CountriesRepository;
 use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class PaymentInvoiceStatusResolverTest extends BaseTestCase
 {
     private PaymentInvoiceStatusResolver $resolver;
+    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private InvoicesRepository $invoicesRepository;
     private PaymentsRepository $paymentsRepository;
     private UsersRepository $usersRepository;
@@ -33,9 +38,16 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         parent::setUp();
 
         $this->resolver = $this->inject(PaymentInvoiceStatusResolver::class);
+        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
         $this->usersRepository = $this->getRepository(UsersRepository::class);
+    }
+
+    public function tearDown(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom(null);
+        parent::tearDown();
     }
 
     public function testInvoiceExists(): void
@@ -75,6 +87,64 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $this->assertNull($status->blockedReasonKey);
     }
 
+    public static function issueModeOfGeneratableInvoiceDataProvider(): array
+    {
+        return [
+            'PrivatePerson' => [
+                'companyId' => null,
+                'companyTaxId' => null,
+                'enabledFrom' => '-1 month',
+                'expectedIssueMode' => InvoiceIssueModeEnum::Pdf,
+            ],
+            'DomesticCompany' => [
+                'companyId' => '87654321',
+                'companyTaxId' => '2021987654',
+                'enabledFrom' => '-1 month',
+                'expectedIssueMode' => InvoiceIssueModeEnum::Electronic,
+            ],
+            'DomesticCompanyBeforeEnabledFrom' => [
+                'companyId' => '87654321',
+                'companyTaxId' => '2021987654',
+                'enabledFrom' => '+1 day',
+                'expectedIssueMode' => InvoiceIssueModeEnum::Pdf,
+            ],
+        ];
+    }
+
+    #[DataProvider('issueModeOfGeneratableInvoiceDataProvider')]
+    public function testIssueModeOfGeneratableInvoice(
+        ?string $companyId,
+        ?string $companyTaxId,
+        string $enabledFrom,
+        InvoiceIssueModeEnum $expectedIssueMode,
+    ): void {
+        $this->electronicInvoicingPolicy->setEnabledFrom($enabledFrom);
+        $payment = $this->addPayment($this->getUser(), new DateTime(), new DateTime());
+        $this->addUserAddress('invoice', $companyId, $companyTaxId);
+
+        $status = $this->resolver->resolve($payment);
+
+        $this->assertTrue($status->isGeneratable());
+        $this->assertSame($expectedIssueMode, $status->getIssueMode());
+        $this->assertFalse($status->isIssuedElectronically());
+    }
+
+    public function testIssuedElectronicallyAsPredicted(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 month');
+        $user = $this->getUser();
+        $payment = $this->addPayment($user, new DateTime(), new DateTime());
+        $this->addUserAddress('invoice', '87654321', '2021987654');
+        $predictedIssueMode = $this->resolver->resolve($payment)->getIssueMode();
+
+        $this->inject(InvoiceGenerator::class)->generate($user, $payment);
+        $status = $this->resolver->resolve($this->paymentsRepository->find($payment->id));
+
+        $this->assertSame(InvoiceIssueModeEnum::Electronic, $predictedIssueMode);
+        $this->assertSame(InvoiceIssueModeEnum::Electronic, $status->getIssueMode());
+        $this->assertTrue($status->isIssuedElectronically());
+    }
+
     public function testInvoiceableButNoAddress(): void
     {
         $user = $this->getUser();
@@ -85,6 +155,7 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $this->assertTrue($status->invoiceable);
         $this->assertFalse($status->hasInvoiceAddress);
         $this->assertFalse($status->isGeneratable());
+        $this->assertNull($status->getIssueMode());
         $this->assertSame(
             'invoices.component.payment_invoice_detail_widget.reason.missing_invoice_address',
             $status->blockedReasonKey,
@@ -249,8 +320,11 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         return $this->paymentsRepository->find($payment->id);
     }
 
-    private function addUserAddress(string $addressType): ActiveRow
-    {
+    private function addUserAddress(
+        string $addressType,
+        ?string $companyId = null,
+        ?string $companyTaxId = null,
+    ): ActiveRow {
         /** @var CountriesRepository $countriesRepository */
         $countriesRepository = $this->getRepository(CountriesRepository::class);
         $country = $countriesRepository->findByIsoCode('SK');
@@ -268,6 +342,8 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
             '13579',
             $country->id,
             '+99987654321',
+            companyId: $companyId,
+            companyTaxId: $companyTaxId,
         );
     }
 }

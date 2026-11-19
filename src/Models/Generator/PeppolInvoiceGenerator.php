@@ -6,7 +6,6 @@ use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\PaymentsModule\Models\Gateways\PaymentInstrumentEnum;
 use Crm\PaymentsModule\Models\PaymentInstrumentResolver;
 use Crm\UsersModule\Repositories\CountriesRepository;
-use DateTime;
 use Nette\Database\Table\ActiveRow;
 use NumNum\UBL\AccountingParty;
 use NumNum\UBL\Address;
@@ -41,45 +40,14 @@ class PeppolInvoiceGenerator
     private const string CUSTOMIZATION_ID = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
     private const string PROFILE_ID = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0';
 
-    // Slovak tax identification number (DIČ); not yet part of EASCode constants
-    private const string EAS_SLOVAKIA_TAX_ID = '0245';
-
     // ISO 6523 ICD: Slovak identification number of economic subject (IČO)
     private const string ICD_SLOVAKIA_COMPANY_ID = '0158';
-
-    private ?DateTime $enabledFrom = null;
 
     public function __construct(
         private readonly ApplicationConfig $applicationConfig,
         private readonly CountriesRepository $countriesRepository,
         private readonly PaymentInstrumentResolver $paymentInstrumentResolver,
     ) {
-    }
-
-    /**
-     * Electronic invoice is generated only for invoices issued on or after this date. Disabled if not set.
-     */
-    public function setEnabledFrom(?string $enabledFrom): void
-    {
-        $this->enabledFrom = $enabledFrom !== null ? new DateTime($enabledFrom) : null;
-    }
-
-    public function getEnabledFrom(): ?DateTime
-    {
-        return $this->enabledFrom;
-    }
-
-    /**
-     * Returns true if electronic invoice should be generated for the invoice; that is the feature is enabled for
-     * invoice's issue date and the invoice is issued to a domestic company (buyer has company ID and DIČ). Foreign
-     * buyers (including reverse-charge invoices) are excluded.
-     */
-    public function isApplicable(ActiveRow $invoice): bool
-    {
-        if ($this->enabledFrom === null || $invoice->created_date < $this->enabledFrom) {
-            return false;
-        }
-        return $this->isDomesticCompany($invoice) && $this->buyerEndpoint($invoice) !== null;
     }
 
     public function generate(ActiveRow $invoice): string
@@ -245,9 +213,9 @@ class PeppolInvoiceGenerator
             legalForm: strip_tags($this->applicationConfig->get('business_register_detail') ?? ''),
         );
 
-        $endpoint = $this->endpoint($countryCode, $invoice->supplier_tax_id);
+        $endpoint = PeppolEndpoint::fromTaxId($countryCode, $invoice->supplier_tax_id);
         if ($endpoint !== null) {
-            $party->setEndpointId($endpoint['id'], $endpoint['scheme']);
+            $party->setEndpointId($endpoint->id, $endpoint->scheme);
         }
 
         return $party;
@@ -265,9 +233,9 @@ class PeppolInvoiceGenerator
             vatId: $invoice->buyer_vat_id,
         );
 
-        $endpoint = $this->buyerEndpoint($invoice);
+        $endpoint = PeppolEndpoint::fromTaxId($this->buyerCountryCode($invoice), $invoice->buyer_tax_id);
         if ($endpoint !== null) {
-            $party->setEndpointId($endpoint['id'], $endpoint['scheme']);
+            $party->setEndpointId($endpoint->id, $endpoint->scheme);
         }
 
         return $party;
@@ -310,35 +278,6 @@ class PeppolInvoiceGenerator
         }
 
         return $party;
-    }
-
-    /**
-     * @return array{id: string, scheme: string}|null
-     */
-    private function buyerEndpoint(ActiveRow $invoice): ?array
-    {
-        return $this->endpoint($this->buyerCountryCode($invoice), $invoice->buyer_tax_id);
-    }
-
-    /**
-     * Only Slovak entities, addressed by DIČ, are supported.
-     *
-     * @return array{id: string, scheme: string}|null
-     */
-    private function endpoint(string $countryCode, ?string $taxId): ?array
-    {
-        $taxId = $this->normalize($taxId);
-        if ($countryCode !== 'SK' || $taxId === null) {
-            return null;
-        }
-
-        return ['id' => $taxId, 'scheme' => self::EAS_SLOVAKIA_TAX_ID];
-    }
-
-    private function isDomesticCompany(ActiveRow $invoice): bool
-    {
-        return $this->normalize($invoice->buyer_id) !== null
-            && $this->buyerCountryCode($invoice) === $this->countriesRepository->defaultCountry()->iso_code;
     }
 
     private function buyerCountryCode(ActiveRow $invoice): string

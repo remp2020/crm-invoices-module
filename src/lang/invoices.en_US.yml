@@ -11,6 +11,11 @@ frontend:
         invoice: invoice
         download: Download invoice
         download_xml: Download XML invoice
+        electronic_invoice_info:
+            title: 'Why is there no PDF?'
+            text: 'Invoices issued to companies are provided only as an electronic invoice in XML format (PEPPOL BIS Billing 3.0), which is the official tax document. A PDF version is not issued.'
+            how_to_view: 'You can view the XML invoice in your accounting software or e-invoicing service.'
+        close: Close
         edit: Edit invoice
         invoice_details: Invoice details
 
@@ -107,6 +112,7 @@ admin:
     edit:
         title: Edit invoice
         edit_invoice: Edit buyer address
+        electronic_invoice_not_editable: 'Electronic invoice has already been issued and cannot be edited.'
         current_invoice_address: Use current invoice address
         edit_items: Edit items
         back_to_user: Back to user detail

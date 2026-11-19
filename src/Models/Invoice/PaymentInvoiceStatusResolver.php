@@ -19,6 +19,7 @@ class PaymentInvoiceStatusResolver
         private readonly DataProviderManager $dataProviderManager,
         private readonly InvoicesRepository $invoicesRepository,
         private readonly AddressesRepository $addressesRepository,
+        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
     ) {
     }
 
@@ -32,6 +33,7 @@ class PaymentInvoiceStatusResolver
             return new PaymentInvoiceStatus(
                 billingProvider: $billingProvider,
                 invoiceExists: $invoiceExists,
+                issueMode: null,
                 invoiceable: $billingProvider->isInvoiceable($payment),
                 periodExpired: false,
                 hasInvoiceAddress: false,
@@ -40,16 +42,42 @@ class PaymentInvoiceStatusResolver
         }
 
         $invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
+        $invoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment);
 
         return new PaymentInvoiceStatus(
             billingProvider: null,
             invoiceExists: $invoiceExists,
-            invoiceable: $this->invoicesRepository->isPaymentInvoiceable($payment),
+            issueMode: $this->resolveIssueMode($payment, $invoiceable, $invoiceAddress),
+            invoiceable: $invoiceable,
             periodExpired: $payment->paid_at !== null
                 && !$this->invoicesRepository->paymentInInvoiceablePeriod($payment, new DateTime()),
             hasInvoiceAddress: $invoiceAddress !== null,
             blockedReasonKey: $this->resolveBlockedReasonKey($payment, $invoiceAddress),
         );
+    }
+
+    /**
+     * Mirrors PaymentInvoiceStatus::isGeneratable() for invoices not generated yet.
+     */
+    private function resolveIssueMode(
+        ActiveRow $payment,
+        bool $invoiceable,
+        ?ActiveRow $invoiceAddress,
+    ): ?InvoiceIssueModeEnum {
+        if ($payment->invoice !== null) {
+            $isElectronic = $this->electronicInvoicingPolicy->appliesToInvoice(
+                invoice: $payment->invoice,
+            );
+        } elseif ($invoiceable && $invoiceAddress !== null) {
+            $isElectronic = $this->electronicInvoicingPolicy->appliesToAddress(
+                address: $invoiceAddress,
+                issueDate: new DateTime(),
+            );
+        } else {
+            return null;
+        }
+
+        return $isElectronic ? InvoiceIssueModeEnum::Electronic : InvoiceIssueModeEnum::Pdf;
     }
 
     private function resolveBillingProvider(ActiveRow $payment): ?BillingDataProviderInterface

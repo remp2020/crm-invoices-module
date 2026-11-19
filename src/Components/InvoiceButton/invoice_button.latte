@@ -3,17 +3,17 @@
         {_invoices.frontend.invoice_button.header}
     </li>
 	{if $status->isDownloadable()}
-    <li>
-      <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}">
-        <i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}
-      </a>
-    </li>
-    <li n:if="$xmlDownloadable">
+    <li n:if="$status->isIssuedElectronically()">
       <a href="{plink :Invoices:InvoicesAdmin:downloadInvoiceXml $payment->id}">
         <i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}
       </a>
     </li>
-    <li n:if="isset($payment->invoice_id)">
+    <li n:if="!$status->isIssuedElectronically()">
+      <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}">
+        <i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}
+      </a>
+    </li>
+    <li n:if="isset($payment->invoice_id) && !$status->isIssuedElectronically()">
       <a href="{plink :Invoices:InvoicesAdmin:edit $payment->invoice->id}">
         <i class="fa fa-edit"></i> {_invoices.frontend.invoice_button.edit}
       </a>
@@ -45,7 +45,77 @@
 	{/if}
 
 {else}
-	{if $status->isDownloadable()}
+	{if $status->getIssueMode() === Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum::Electronic}
+		<div class="btn-group electronic-invoice-actions">
+			<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}</a>
+			<button type="button" class="btn btn-sm btn-primary" data-electronic-invoice-dialog="electronic-invoice-info-{$payment->id}" aria-label="{_invoices.frontend.invoice_button.electronic_invoice_info.title}">
+				<i class="fa fa-question-circle"></i>
+			</button>
+		</div>
+		<dialog id="electronic-invoice-info-{$payment->id}" class="electronic-invoice-dialog" aria-labelledby="electronic-invoice-info-{$payment->id}-title">
+			<form method="dialog">
+				<div class="modal-header">
+					<button class="close" aria-label="{_invoices.frontend.invoice_button.close}"><span aria-hidden="true">&times;</span></button>
+					<h4 class="modal-title" id="electronic-invoice-info-{$payment->id}-title">{_invoices.frontend.invoice_button.electronic_invoice_info.title}</h4>
+				</div>
+				<div class="modal-body">
+					<p>{_invoices.frontend.invoice_button.electronic_invoice_info.text}</p>
+					<p>{_invoices.frontend.invoice_button.electronic_invoice_info.how_to_view}</p>
+				</div>
+				<div class="modal-footer">
+					<button class="btn btn-sm btn-default">{_invoices.frontend.invoice_button.close}</button>
+				</div>
+			</form>
+		</dialog>
+		{if $renderElectronicInvoiceDialogAssets}
+			<style>
+				.electronic-invoice-actions {
+					display: flex;
+				}
+				.electronic-invoice-actions > .btn {
+					flex: 1 1 0;
+					{* Offsets the info button so the label is centered within the whole group. *}
+					padding-left: calc(10px + 2.5em);
+				}
+				.electronic-invoice-actions > [data-electronic-invoice-dialog] {
+					flex: 0 0 2.5em;
+					padding-left: 0;
+					padding-right: 0;
+				}
+				.electronic-invoice-dialog {
+					width: 600px;
+					max-width: calc(100% - 20px);
+					margin: auto;
+					padding: 0;
+					border: 0;
+					border-radius: 6px;
+					box-shadow: 0 5px 15px rgba(0, 0, 0, .5);
+					text-align: left;
+				}
+				.electronic-invoice-dialog::backdrop {
+					background: rgba(0, 0, 0, .5);
+				}
+			</style>
+			<script>
+				{* The dialog is moved to <body> so it doesn't inherit styles of the listing it's rendered in. *}
+				document.addEventListener('click', function (event) {
+					const toggle = event.target.closest('[data-electronic-invoice-dialog]');
+					if (!toggle) {
+						return;
+					}
+					event.preventDefault();
+					const dialog = document.getElementById(toggle.dataset.electronicInvoiceDialog);
+					document.body.append(dialog);
+					dialog.showModal();
+				});
+				document.addEventListener('click', function (event) {
+					if (event.target.classList.contains('electronic-invoice-dialog')) {
+						event.target.close();
+					}
+				});
+			</script>
+		{/if}
+	{elseif $status->isDownloadable()}
 	   	<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}</a>
 	{elseif $status->isGeneratable()}
 		<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-magic"></i> {_invoices.frontend.invoice_button.generate}</a>

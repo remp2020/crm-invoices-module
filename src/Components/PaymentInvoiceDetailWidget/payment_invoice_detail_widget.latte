@@ -1,10 +1,16 @@
 <h3 class="page-header">
 {if $invoice}
   {_invoices.component.payment_invoice_detail_widget.header} {$invoice->invoice_number?->number}
+  {if $status->isIssuedElectronically()}
+  <a href="{plink :Invoices:InvoicesAdmin:downloadInvoiceXml $payment->id}" class="btn btn-xs btn-default pull-right" style="margin-left: 5px;" title="{_invoices.frontend.invoice_button.download_xml}">
+    <i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}
+  </a>
+  {else}
   <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}" target="_blank" class="btn btn-xs btn-default pull-right" style="margin-left: 5px;" title="{_invoices.frontend.invoice_button.download}">
     <i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}
   </a>
-  <a href="{plink :Invoices:InvoicesAdmin:edit $invoice->id}" class="btn btn-xs btn-default pull-right" title="{_invoices.frontend.invoice_button.edit}">
+  {/if}
+  <a n:if="!$status->isIssuedElectronically()" href="{plink :Invoices:InvoicesAdmin:edit $invoice->id}" class="btn btn-xs btn-default pull-right" title="{_invoices.frontend.invoice_button.edit}">
     <i class="fa fa-edit"></i> {_invoices.frontend.invoice_button.edit}
   </a>
 {else}

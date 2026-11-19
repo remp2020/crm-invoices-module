@@ -26,6 +26,7 @@ class InvoiceAdminHeaderButton extends BaseLazyWidget
         }
 
         $this->template->payment = $payment;
+        $this->template->status = $status;
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
     }

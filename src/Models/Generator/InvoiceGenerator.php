@@ -9,6 +9,7 @@ use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Redis\RedisClientFactory;
 use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Redis\RedisClientTraitException;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumberInterface;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
 use Crm\PaymentsModule\Models\VatRate\VatProcessor;
@@ -43,6 +44,7 @@ class InvoiceGenerator
         private readonly AddressesRepository $addressesRepository,
         private readonly VatProcessor $vatProcessor,
         private readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
+        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
     ) {
         $this->redisClientFactory = $redisClientFactory;
     }
@@ -95,6 +97,24 @@ class InvoiceGenerator
      */
     public function generate(ActiveRow $user, ActiveRow $payment): ?PdfResponse
     {
+        $this->createInvoice($user, $payment);
+        $payment = $this->paymentsRepository->find($payment->id);
+        if ($payment->invoice_id === null) {
+            return null;
+        }
+
+        return $this->renderInvoicePDF($user, $payment);
+    }
+
+    /**
+     * Creates invoice of the payment (without rendering it) if it doesn't exist yet.
+     *
+     * @return ActiveRow Invoice of the payment.
+     * @throws PaymentNotInvoiceableException
+     * @throws RedisClientTraitException
+     */
+    public function createInvoice(ActiveRow $user, ActiveRow $payment): ActiveRow
+    {
         // load before mutex in case config is not in cache (do not want to slow down mutex)
         $generateInvoiceNumberForPaidPayment = filter_var($this->applicationConfig->get('generate_invoice_number_for_paid_payment'), FILTER_VALIDATE_BOOLEAN);
 
@@ -104,13 +124,14 @@ class InvoiceGenerator
             acquireTimeout: 3,
             expireTimeout: 30,
         );
-        $mutex->synchronized(function () use ($user, $payment, $generateInvoiceNumberForPaidPayment) {
+
+        $invoice = $mutex->synchronized(function () use ($user, $payment, $generateInvoiceNumberForPaidPayment) {
             // refresh to have current data
             $payment = $this->paymentsRepository->find($payment->id);
 
             // invoice exists
             if ($payment->invoice_id !== null) {
-                return;
+                return $payment->invoice;
             }
 
             $paymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, false, true);
@@ -143,14 +164,11 @@ class InvoiceGenerator
             } else {
                 throw new PaymentNotInvoiceableException($payment->id);
             }
+
+            return $invoice;
         });
 
-        $payment = $this->paymentsRepository->find($payment->id);
-        if ($payment->invoice_id === null) {
-            return null;
-        }
-
-        return $this->renderInvoicePDF($user, $payment);
+        return $invoice;
     }
 
     /**
@@ -252,8 +270,8 @@ class InvoiceGenerator
     public function renderInvoicePDFAttachment(ActiveRow $payment): array
     {
         if (!$payment->invoice_id) {
-            $this->generate($payment->user, $payment);
-            $payment = $this->paymentsRepository->find($payment->id); // refresh the instance to get invoice ID
+            $this->createInvoice($payment->user, $payment);
+            $payment = $this->paymentsRepository->find($payment->id);
         }
 
         return [
@@ -270,13 +288,13 @@ class InvoiceGenerator
      */
     public function renderInvoiceMailAttachments(ActiveRow $payment): array
     {
-        if (!$payment->invoice_id) {
-            $this->generate($payment->user, $payment);
-            $payment = $this->paymentsRepository->find($payment->id); // refresh the instance to get invoice ID
+        $invoice = $payment->invoice;
+        if (!$invoice) {
+            $invoice = $this->createInvoice($payment->user, $payment);
+            $payment = $this->paymentsRepository->find($payment->id);
         }
 
-        $invoice = $this->invoicesRepository->find($payment->invoice_id);
-        if (!$invoice || !$this->peppolInvoiceGenerator->isApplicable($invoice)) {
+        if (!$this->electronicInvoicingPolicy->appliesToInvoice($invoice)) {
             return [$this->renderInvoicePDFAttachment($payment)];
         }
 
@@ -303,7 +321,7 @@ class InvoiceGenerator
     public function generateInvoiceXmlAsString(ActiveRow $payment): string
     {
         $invoice = $payment->invoice;
-        if ($invoice === null || !$this->peppolInvoiceGenerator->isApplicable($invoice)) {
+        if ($invoice === null || !$this->electronicInvoicingPolicy->appliesToInvoice($invoice)) {
             throw new InvoiceGenerationException("Electronic invoice cannot be generated for payment VS {$payment->variable_symbol}.");
         }
 

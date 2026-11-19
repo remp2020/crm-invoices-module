@@ -11,6 +11,11 @@ frontend:
         invoice: Faktúra
         download: Stiahnuť faktúru
         download_xml: Stiahnuť XML faktúru
+        electronic_invoice_info:
+            title: 'Prečo nie je k dispozícii PDF?'
+            text: 'Faktúry pre firmy vystavujeme iba ako elektronické faktúry vo formáte XML (PEPPOL BIS Billing 3.0), ktoré sú oficiálnym daňovým dokladom. PDF verziu nevystavujeme.'
+            how_to_view: 'XML faktúru si môžete zobraziť vo svojom účtovnom softvéri alebo v službe na elektronickú fakturáciu.'
+        close: Zavrieť
         edit: Upraviť faktúru
         invoice_details: Fakturačné údaje
 
@@ -107,6 +112,7 @@ admin:
     edit:
         title: Úprava faktúry
         edit_invoice: Upraviť adresu odoberateľa
+        electronic_invoice_not_editable: 'Elektronická faktúra už bola vystavená a nie je možné ju upraviť.'
         current_invoice_address: Použiť aktuálnu fakturačnú adresu
         edit_items: Upraviť položky
         back_to_user: Späť na používateľa

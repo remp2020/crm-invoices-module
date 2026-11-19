@@ -9,6 +9,11 @@ frontend:
         system_error: Rendszerhiba! Kérlek, vedd fel a kapcsolatot a műszaki támogatással!
         download: Számla letöltése
         download_xml: XML számla letöltése
+        electronic_invoice_info:
+            title: 'Miért nincs PDF?'
+            text: 'A cégek részére kiállított számlákat kizárólag XML formátumú elektronikus számlaként (PEPPOL BIS Billing 3.0) bocsátjuk ki, amely a hivatalos adóügyi bizonylat. PDF változat nem készül.'
+            how_to_view: 'Az XML számlát könyvelőprogramjában vagy e-számlázási szolgáltatásban tekintheti meg.'
+        close: Bezárás
         invoice_details: Számlázási adatok
 
         edit: Számla szerkesztése
@@ -100,6 +105,7 @@ admin:
     edit:
         title: Számla szerkesztése
         edit_invoice: Előfizető címének szerkesztése
+        electronic_invoice_not_editable: 'Az elektronikus számla már ki lett állítva, ezért nem szerkeszthető.'
         current_invoice_address: Aktuális számlázási cím használata
         edit_items: Tételek szerkesztése
         back_to_user: Vissza a felhasználóhoz

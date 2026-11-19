@@ -10,6 +10,7 @@ use Crm\InvoicesModule\Forms\ChangeInvoiceFormFactory;
 use Crm\InvoicesModule\Forms\ChangeInvoiceItemsFormFactory;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceSandbox;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -55,6 +56,13 @@ class InvoicesAdminPresenter extends AdminPresenter
             $this->sendResponse($status->billingProvider->generate($payment));
         }
 
+        if ($status->getIssueMode() === InvoiceIssueModeEnum::Electronic) {
+            if ($status->isGeneratable()) {
+                $this->invoiceGenerator->createInvoice($payment->user, $payment);
+            }
+            $this->redirect('downloadInvoiceXml', $payment->id);
+        }
+
         $pdf = null;
         if ($status->invoiceExists) {
             $pdf = $this->invoiceGenerator->renderInvoicePDF($payment->user, $payment);
@@ -67,6 +75,24 @@ class InvoicesAdminPresenter extends AdminPresenter
             throw new BadRequestException();
         }
 
+        $this->sendResponse($pdf);
+    }
+
+    /**
+     * Renders PDF of an existing invoice for embedding in admin pages, including electronic invoices which can't be
+     * downloaded as PDF.
+     *
+     * @admin-access-level read
+     */
+    public function actionPreviewInvoice($id)
+    {
+        $payment = $this->paymentsRepository->find($id);
+        if (!$payment?->invoice) {
+            throw new BadRequestException();
+        }
+
+        $pdf = $this->invoiceGenerator->renderInvoicePDF($payment->user, $payment);
+        $pdf->setSaveMode(PdfResponse::INLINE);
         $this->sendResponse($pdf);
     }
 
@@ -216,7 +242,7 @@ class InvoicesAdminPresenter extends AdminPresenter
     /**
      * @admin-access-level write
      */
-    public function renderEdit($id)
+    public function actionEdit($id)
     {
         $invoice = $this->invoiceRepository->find($id);
         if (!$invoice) {
@@ -226,6 +252,11 @@ class InvoicesAdminPresenter extends AdminPresenter
         $payment = $invoice->related('payments')->fetch();
         if (!$payment) {
             throw new BadRequestException("Invoice {$this->getParameter('id')} is not related to any payment");
+        }
+
+        if ($this->paymentInvoiceStatusResolver->resolve($payment)->isIssuedElectronically()) {
+            $this->flashMessage($this->translator->translate('invoices.admin.edit.electronic_invoice_not_editable'), 'error');
+            $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
         }
 
         $pdf = $this->invoiceGenerator->renderInvoicePDF($payment->user, $payment);

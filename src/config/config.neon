@@ -8,6 +8,7 @@ services:
 		setup:
 			- setTempDir('%tempRoot%/mpdf')
 	peppolInvoiceGenerator: Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator
+	electronicInvoicingPolicy: Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy
 	receiptGenerator:
 		factory: Crm\InvoicesModule\Models\Generator\ReceiptGenerator
 		setup:

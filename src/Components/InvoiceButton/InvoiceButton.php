@@ -4,7 +4,7 @@ namespace Crm\InvoicesModule\Components\InvoiceButton;
 
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
-use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 
 /**
@@ -21,10 +21,11 @@ class InvoiceButton extends BaseLazyWidget
 
     private bool $admin = false;
 
+    private static bool $electronicInvoiceDialogAssetsRendered = false;
+
     public function __construct(
         LazyWidgetManager $lazyWidgetManager,
         protected readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
-        protected readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
     ) {
         parent::__construct($lazyWidgetManager);
     }
@@ -46,12 +47,17 @@ class InvoiceButton extends BaseLazyWidget
 
     public function render($payment)
     {
+        $status = $this->paymentInvoiceStatusResolver->resolve($payment);
+
         $this->template->payment = $payment;
-        $this->template->status = $this->paymentInvoiceStatusResolver->resolve($payment);
+        $this->template->status = $status;
         $this->template->admin = $this->admin;
-        $this->template->xmlDownloadable = $this->admin
-            && $payment->invoice
-            && $this->peppolInvoiceGenerator->isApplicable($payment->invoice);
+        $this->template->renderElectronicInvoiceDialogAssets = false;
+        $isElectronic = $status->getIssueMode() === InvoiceIssueModeEnum::Electronic;
+        if (!$this->admin && $isElectronic && !self::$electronicInvoiceDialogAssetsRendered) {
+            $this->template->renderElectronicInvoiceDialogAssets = true;
+            self::$electronicInvoiceDialogAssetsRendered = true;
+        }
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
     }

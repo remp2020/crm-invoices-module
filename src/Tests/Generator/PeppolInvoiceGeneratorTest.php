@@ -9,6 +9,7 @@ use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -30,12 +31,14 @@ use Crm\UsersModule\Repositories\CountriesRepository;
 use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
+use PHPUnit\Framework\Attributes\DataProvider;
 use SimpleXMLElement;
 
 class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 {
     private InvoiceGenerator $invoiceGenerator;
     private PeppolInvoiceGenerator $peppolInvoiceGenerator;
+    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private PaymentsRepository $paymentsRepository;
     private CountriesRepository $countriesRepository;
 
@@ -73,6 +76,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
         $this->peppolInvoiceGenerator = $this->inject(PeppolInvoiceGenerator::class);
+        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
         $this->countriesRepository = $this->getRepository(CountriesRepository::class);
 
@@ -99,7 +103,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function tearDown(): void
     {
-        $this->peppolInvoiceGenerator->setEnabledFrom(null);
+        $this->electronicInvoicingPolicy->setEnabledFrom(null);
         parent::tearDown();
     }
 
@@ -107,15 +111,15 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
     }
 
     public function testNotApplicableBeforeEnabledFrom(): void
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
-        $this->peppolInvoiceGenerator->setEnabledFrom('+1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('+1 day');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
     }
 
     public function testTotalsMatchPaidAmount(): void
@@ -126,7 +130,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
             companyTaxId: '2021987654',
             items: [new DonationPaymentItem('Subscription', 7.99, 23)],
         );
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
         $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
 
@@ -184,7 +188,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     public function testGenerateInvoiceXmlAsString(): void
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
         $xml = $this->parse($this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch()));
         $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
@@ -193,7 +197,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     public function testGenerateInvoiceXmlAsStringNotApplicable(): void
     {
         $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
         $this->expectException(InvoiceGenerationException::class);
         $this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch());
@@ -202,24 +206,24 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     public function testNotApplicableWithoutCompanyId(): void
     {
         $invoice = $this->createInvoice(companyId: null, companyTaxId: '2021987654');
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
     }
 
     public function testNotApplicableWithoutEndpoint(): void
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: null);
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
     }
 
     public function testGenerate(): void
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', companyVatId: 'SK2021987654');
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
-        $this->assertTrue($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $this->assertTrue($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
 
         $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
 
@@ -267,9 +271,9 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
             companyVatId: 'CZ12345678',
             countryCode: 'CZ',
         );
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
     }
 
     public function testNotApplicableForReverseCharge(): void
@@ -281,15 +285,87 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
             countryCode: 'CZ',
             reverseCharge: true,
         );
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->peppolInvoiceGenerator->isApplicable($invoice));
+        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+    }
+
+    public static function appliesToAddressDataProvider(): array
+    {
+        return [
+            'DomesticCompany' => [
+                'companyId' => '87654321',
+                'companyTaxId' => '2021987654',
+                'countryCode' => 'SK',
+                'issueDate' => 'now',
+                'expected' => true,
+            ],
+            'BeforeEnabledFrom' => [
+                'companyId' => '87654321',
+                'companyTaxId' => '2021987654',
+                'countryCode' => 'SK',
+                'issueDate' => '-2 days',
+                'expected' => false,
+            ],
+            'WithoutCompanyId' => [
+                'companyId' => null,
+                'companyTaxId' => '2021987654',
+                'countryCode' => 'SK',
+                'issueDate' => 'now',
+                'expected' => false,
+            ],
+            'WithoutEndpoint' => [
+                'companyId' => '87654321',
+                'companyTaxId' => null,
+                'countryCode' => 'SK',
+                'issueDate' => 'now',
+                'expected' => false,
+            ],
+            'ForeignBuyer' => [
+                'companyId' => '12345678',
+                'companyTaxId' => '1234567890',
+                'countryCode' => 'CZ',
+                'issueDate' => 'now',
+                'expected' => false,
+            ],
+        ];
+    }
+
+    #[DataProvider('appliesToAddressDataProvider')]
+    public function testAppliesToAddress(
+        ?string $companyId,
+        ?string $companyTaxId,
+        string $countryCode,
+        string $issueDate,
+        bool $expected,
+    ): void {
+        $user = $this->inject(UserManager::class)->addNewUser('peppol@example.com', false, 'unknown', null, false);
+        $address = $this->getRepository(AddressesRepository::class)->add(
+            $user,
+            'invoice',
+            'Someone',
+            'Somewhat',
+            'Buyer street',
+            '42',
+            'Košice',
+            '04001',
+            $this->countriesRepository->findByIsoCode($countryCode)->id,
+            null,
+            'Buyer company s.r.o.',
+            $companyId,
+            $companyTaxId,
+        );
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+
+        $applies = $this->electronicInvoicingPolicy->appliesToAddress($address, new DateTime($issueDate));
+
+        $this->assertSame($expected, $applies);
     }
 
     public function testMailAttachmentsWithElectronicInvoice(): void
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $payment = $invoice->related('payments')->fetch();
 
         $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
@@ -302,7 +378,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     public function testMailAttachmentsWithoutElectronicInvoice(): void
     {
         $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
-        $this->peppolInvoiceGenerator->setEnabledFrom('-1 day');
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $payment = $invoice->related('payments')->fetch();
 
         $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);

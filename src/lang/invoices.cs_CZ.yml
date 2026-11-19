@@ -11,6 +11,11 @@ frontend:
         invoice: Faktura
         download: Stáhnout fakturu
         download_xml: Stáhnout XML fakturu
+        electronic_invoice_info:
+            title: 'Proč není k dispozici PDF?'
+            text: 'Faktury pro firmy vystavujeme pouze jako elektronické faktury ve formátu XML (PEPPOL BIS Billing 3.0), které jsou oficiálním daňovým dokladem. PDF verzi nevystavujeme.'
+            how_to_view: 'XML fakturu si můžete zobrazit ve svém účetním softwaru nebo ve službě pro elektronickou fakturaci.'
+        close: Zavřít
         edit: Upravit fakturu
         invoice_details: Fakturační údaje
 
@@ -106,6 +111,7 @@ admin:
     edit:
         title: Úprava faktury
         edit_invoice: Upravit adresu odběratele
+        electronic_invoice_not_editable: 'Elektronická faktura již byla vystavena a nelze ji upravit.'
         current_invoice_address: Použít aktuální fakturační adresu
         edit_items: Upravit položky
         back_to_user: Zpět na uživatele
