@@ -842,7 +842,10 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
     {
         /** @var CountriesRepository $countriesRepository */
         $countriesRepository = $this->getRepository(CountriesRepository::class);
-        $country = $countriesRepository->add('SK', 'Slovensko', null);
+        $country = $countriesRepository->findByIsoCode('SK');
+        if (!$country) {
+            $country = $countriesRepository->add('SK', 'Slovensko', null);
+        }
 
         /** @var AddressesRepository $addressesRepository */
         $addressesRepository = $this->getRepository(AddressesRepository::class);

@@ -80,8 +80,12 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
         $this->countriesRepository = $this->getRepository(CountriesRepository::class);
 
-        $this->countriesRepository->add('SK', 'Slovensko', null);
-        $this->countriesRepository->add('CZ', 'Česko', null);
+        if (!$this->countriesRepository->findByIsoCode('SK')) {
+            $this->countriesRepository->add('SK', 'Slovensko', null);
+        }
+        if (!$this->countriesRepository->findByIsoCode('CZ')) {
+            $this->countriesRepository->add('CZ', 'Česko', null);
+        }
 
         $configsRepository = $this->getRepository(ConfigsRepository::class);
         $supplierConfigs = [
@@ -424,7 +428,11 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         ];
         $paymentItemContainer = (new PaymentItemContainer())->addItems($items);
 
-        $paymentGateway = $this->getRepository(PaymentGatewaysRepository::class)->add($paymentGatewayCode, $paymentGatewayCode);
+        $paymentGatewaysRepository = $this->getRepository(PaymentGatewaysRepository::class);
+        $paymentGateway = $paymentGatewaysRepository->findByCode($paymentGatewayCode);
+        if (!$paymentGateway) {
+            $paymentGateway = $paymentGatewaysRepository->add($paymentGatewayCode, $paymentGatewayCode);
+        }
         $payment = $this->paymentsRepository->add(
             null,
             $paymentGateway,
