@@ -143,6 +143,8 @@ class InvoicesRepositoryTest extends DatabaseTestCase
         $this->assertCount(1, $invoices);
         $invoice = reset($invoices);
 
+        $this->assertEquals($invoice->id, $this->paymentsRepository->find($payment->id)->invoice_id);
+
         // check payment fields
         $this->assertEquals($payment->variable_symbol, $invoice->variable_symbol);
         $this->assertEquals($payment->paid_at, $invoice->payment_date);
@@ -219,6 +221,8 @@ class InvoicesRepositoryTest extends DatabaseTestCase
         $invoices = $this->invoicesRepository->getTable()->fetchAll();
         $this->assertCount(1, $invoices);
         $invoice = reset($invoices);
+
+        $this->assertEquals($invoice->id, $this->paymentsRepository->find($payment->id)->invoice_id);
 
         // check payment fields
         $this->assertEquals($payment->variable_symbol, $invoice->variable_symbol);

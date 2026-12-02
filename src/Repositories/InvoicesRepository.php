@@ -10,6 +10,7 @@ use Crm\ApplicationModule\Repositories\AuditLogRepository;
 use Crm\InvoicesModule\Events\NewInvoiceEvent;
 use Crm\InvoicesModule\Models\Invoice\InvoiceBuyerTrait;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
+use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\SubscriptionsModule\Models\PaymentItem\SubscriptionTypePaymentItem;
 use Crm\UsersModule\Repositories\AddressesRepository;
 use IntlDateFormatter;
@@ -40,6 +41,7 @@ class InvoicesRepository extends Repository
         private UserDateHelper $userDateHelper,
         private readonly Emitter $emitter,
         private readonly \Tomaj\Hermes\Emitter $hermesEmitter,
+        private readonly PaymentsRepository $paymentsRepository,
     ) {
         parent::__construct($database);
 
@@ -85,13 +87,13 @@ class InvoicesRepository extends Repository
             'invoice_number_id' => $invoiceNumber,
         ];
 
-        /** @var ActiveRow $invoice */
-        $invoice = $this->insert($data);
-        if (!($invoice instanceof ActiveRow)) {
-            return $invoice;
-        }
+        $invoice = $this->getTransaction()->wrap(function () use ($data, $payment) {
+            $invoice = $this->insert($data);
+            $this->createInvoiceItems($invoice, $payment);
+            $this->paymentsRepository->update($payment, ['invoice_id' => $invoice->id]);
 
-        $this->createInvoiceItems($invoice, $payment);
+            return $invoice;
+        });
 
         $this->emitter->emit(new NewInvoiceEvent($invoice));
         $this->hermesEmitter->emit(new HermesMessage('new-invoice', [

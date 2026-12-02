@@ -137,9 +137,7 @@ class HasInvoiceCriteriaTest extends PaymentsTestCase
             /** @var InvoicesRepository $invoicesRepository */
             $invoicesRepository = $this->getRepository(InvoicesRepository::class);
 
-            $invoice = $invoicesRepository->add($userRow, $paymentRow);
-
-            $paymentsRepository->update($paymentRow, ['invoice_id' => $invoice->id]);
+            $invoicesRepository->add($userRow, $paymentRow);
         }
 
         $paymentSelection = $paymentsRepository->getTable()

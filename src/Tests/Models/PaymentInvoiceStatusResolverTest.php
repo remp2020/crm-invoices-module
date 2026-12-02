@@ -60,8 +60,7 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $invoiceNumber = $this->inject(InvoiceNumber::class);
         $nextInvoiceNumber = $invoiceNumber->getNextInvoiceNumber($payment);
         $this->paymentsRepository->update($payment, ['invoice_number_id' => $nextInvoiceNumber->id]);
-        $invoice = $this->invoicesRepository->add($user, $payment);
-        $this->paymentsRepository->update($payment, ['invoice_id' => $invoice->id]);
+        $this->invoicesRepository->add($user, $payment);
         $payment = $this->paymentsRepository->find($payment->id);
 
         $status = $this->resolver->resolve($payment);

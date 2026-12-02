@@ -199,7 +199,6 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
         $this->paymentsRepository->update($payment, ['invoice_number_id' => $nextInvoiceNumber->id]);
         $invoice = $this->invoicesRepository->add($this->getUser(), $payment);
         $invoiceLastUpdated = $invoice->updated_date; // keep this for later assert
-        $this->paymentsRepository->update($payment, ['invoice_id' => $invoice->id]);
         $this->assertEquals(1, $this->invoiceNumbersRepository->totalCount());
         $this->assertEquals(1, $this->invoicesRepository->totalCount());
 
