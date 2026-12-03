@@ -7,6 +7,7 @@ use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -25,6 +26,7 @@ use Crm\UsersModule\Repositories\CountriesRepository;
 use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Testing only method InvoicesGenerator->generate().
@@ -35,6 +37,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
     private ?ActiveRow $user = null;
 
     private InvoiceGenerator $invoiceGenerator;
+    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
 
     private ConfigsRepository $configsRepository;
     private InvoiceNumbersRepository $invoiceNumbersRepository;
@@ -72,6 +75,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         parent::setUp();
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
+        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->invoiceNumbersRepository = $this->getRepository(InvoiceNumbersRepository::class);
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
@@ -88,6 +92,12 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         // ensure before tests that hidden invoice is disabled (it's default, but we want to be sure)
         $generateInvoiceNumberForPaidPayment = $this->configsRepository->findBy('name', 'generate_invoice_number_for_paid_payment');
         $this->assertEquals(0, $generateInvoiceNumberForPaidPayment->value);
+    }
+
+    public function tearDown(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom(null);
+        parent::tearDown();
     }
 
     /* *******************************************************************
@@ -782,6 +792,56 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         $this->assertEquals($address->country_id, $invoice->buyer_country_id);
     }
 
+    public static function issueModeWithPreRegisteredNumberDataProvider(): array
+    {
+        return [
+            'CompanyPaidAfterEnabledFrom_ShouldIssueElectronicWithNewNumber' => [
+                'company' => true,
+                'enabledFrom' => '-1 month',
+                'shouldIssueElectronic' => true,
+            ],
+            'CompanyPaidBeforeEnabledFrom_ShouldIssuePdfWithPreRegisteredNumber' => [
+                'company' => true,
+                'enabledFrom' => '+1 day',
+                'shouldIssueElectronic' => false,
+            ],
+            'PersonPaidAfterEnabledFrom_ShouldIssuePdfWithPreRegisteredNumber' => [
+                'company' => false,
+                'enabledFrom' => '-1 month',
+                'shouldIssueElectronic' => false,
+            ],
+        ];
+    }
+
+    #[DataProvider('issueModeWithPreRegisteredNumberDataProvider')]
+    public function testIssueModeWithPreRegisteredNumber(bool $company, string $enabledFrom, bool $shouldIssueElectronic): void
+    {
+        $this->enableGenerateInvoiceHiddenIfAddressMissingConfig();
+        $this->electronicInvoicingPolicy->setEnabledFrom($enabledFrom);
+
+        $user = $this->getUser();
+        $paidAt = new DateTime('-1 hour');
+        $payment = $this->addPayment($user, $paidAt, $paidAt);
+        $this->addUserAddress('invoice', $company);
+
+        $preRegisteredNumber = $this->inject(InvoiceNumber::class)->getNextInvoiceNumber($payment);
+        $this->paymentsRepository->update($payment, ['invoice_number_id' => $preRegisteredNumber->id]);
+
+        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+
+        $payment = $this->paymentsRepository->find($payment->id);
+        $this->assertEquals($invoice->invoice_number_id, $payment->invoice_number_id);
+        if ($shouldIssueElectronic) {
+            $this->assertNotEquals($preRegisteredNumber->id, $invoice->invoice_number_id);
+            $this->assertEquals(2, $this->invoiceNumbersRepository->totalCount());
+            $this->assertEqualsWithDelta(new DateTime(), $invoice->created_date, 5);
+        } else {
+            $this->assertEquals($preRegisteredNumber->id, $invoice->invoice_number_id);
+            $this->assertEquals(1, $this->invoiceNumbersRepository->totalCount());
+            $this->assertEquals($preRegisteredNumber->delivered_at, $invoice->created_date);
+        }
+    }
+
     /* *******************************************************************
      * Helper functions
      * ***************************************************************** */
@@ -837,7 +897,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         return $this->paymentsRepository->find($payment->id);
     }
 
-    private function addUserAddress(string $addressType): ActiveRow
+    private function addUserAddress(string $addressType, bool $company = false): ActiveRow
     {
         /** @var CountriesRepository $countriesRepository */
         $countriesRepository = $this->getRepository(CountriesRepository::class);
@@ -859,6 +919,9 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
             '13579',
             $country->id,
             '+99987654321',
+            $company ? 'Acme Corporation' : null,
+            $company ? '12345678' : null,
+            $company ? '2012345678' : null,
         );
     }
 }

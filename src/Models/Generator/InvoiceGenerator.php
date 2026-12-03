@@ -10,6 +10,7 @@ use Crm\ApplicationModule\Models\Redis\RedisClientFactory;
 use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Redis\RedisClientTraitException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumberInterface;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
 use Crm\PaymentsModule\Models\VatRate\VatProcessor;
@@ -136,7 +137,18 @@ class InvoiceGenerator
 
             $paymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, false, true);
 
-            if ($payment->invoice_number === null) {
+            $issueMode = InvoiceIssueModeEnum::Pdf;
+            if ($paymentInvoiceable) {
+                $invoiceAddress = $this->addressesRepository->address($user, 'invoice');
+                if ($this->electronicInvoicingPolicy->appliesToAddress($invoiceAddress, $payment->paid_at)) {
+                    $issueMode = InvoiceIssueModeEnum::Electronic;
+                }
+            }
+
+            // Electronic invoice must have "issued_at=now", because the date we sent it to Peppol needs to match with
+            // the issue date. A pre-registered invoice number would break the order of numbers and dates, therefore
+            // we throw it away and claim new invoice number.
+            if ($payment->invoice_number === null || $issueMode === InvoiceIssueModeEnum::Electronic) {
                 $generateInvoiceNumber = false;
 
                 $invoiceNumberGeneratable = $this->invoicesRepository->isInvoiceNumberGeneratable($payment);
@@ -159,7 +171,7 @@ class InvoiceGenerator
 
             // payment is invoiceable => generate invoice
             if ($paymentInvoiceable && $payment->invoice_number) {
-                $invoice = $this->invoicesRepository->add($user, $payment);
+                $invoice = $this->invoicesRepository->add($user, $payment, $issueMode);
             } else {
                 throw new PaymentNotInvoiceableException($payment->id);
             }

@@ -9,6 +9,7 @@ use Crm\ApplicationModule\Models\Database\Repository;
 use Crm\ApplicationModule\Repositories\AuditLogRepository;
 use Crm\InvoicesModule\Events\NewInvoiceEvent;
 use Crm\InvoicesModule\Models\Invoice\InvoiceBuyerTrait;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\SubscriptionsModule\Models\PaymentItem\SubscriptionTypePaymentItem;
@@ -50,8 +51,11 @@ class InvoicesRepository extends Repository
         $this->userDateHelper->setFormat([IntlDateFormatter::MEDIUM, IntlDateFormatter::SHORT]);
     }
 
-    final public function add(ActiveRow $user, ActiveRow $payment)
-    {
+    final public function add(
+        ActiveRow $user,
+        ActiveRow $payment,
+        InvoiceIssueModeEnum $issueMode = InvoiceIssueModeEnum::Pdf,
+    ) {
         $invoiceNumber = $payment->invoice_number;
         $now =  new DateTime();
 
@@ -59,6 +63,10 @@ class InvoicesRepository extends Repository
         if (!$address) {
             throw new \Exception("Buyer's address is missing. Invoice for payment VS [{$payment->variable_symbol}] cannot be created.");
         }
+
+        // pre-registered PDF invoice is backdated to its delivery, electronic invoice is issued on the day it's sent
+        $isBackdated = $issueMode === InvoiceIssueModeEnum::Pdf
+            && $this->applicationConfig->get('generate_invoice_number_for_paid_payment');
 
         $data = [
             'buyer_name' => $this->buyerName($address),
@@ -81,8 +89,7 @@ class InvoicesRepository extends Repository
             'variable_symbol' => $payment->variable_symbol,
             'payment_date' => $payment->paid_at,
             'delivery_date' => $invoiceNumber->delivered_at,
-            // set created_date (which is used as issued_date) to same date as invoice number was generated to follow sequence of numbers / invoices
-            'created_date' => $this->applicationConfig->get('generate_invoice_number_for_paid_payment') ? $invoiceNumber->delivered_at : $now,
+            'created_date' => $isBackdated ? $invoiceNumber->delivered_at : $now,
             'updated_date' => $now,
             'invoice_number_id' => $invoiceNumber,
         ];
