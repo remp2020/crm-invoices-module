@@ -26,29 +26,26 @@ class ElectronicInvoicingPolicy
         return $this->enabledFrom;
     }
 
-    public function appliesToInvoice(ActiveRow $invoice): bool
+    /**
+     * The obligation depends on the date of the supply (or of the payment received before it):
+     * "platiteľ ..., ktorý počnúc 1. januárom 2027 dodal ... alebo prijal platbu pred týmto dodaním ...,
+     * je povinný vyhotoviť elektronickú faktúru" (§ 85o ods. 2 of 222/2004 Z. z.).
+     *
+     * @see https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2004/222/?ucinnost=01.01.2027#paragraf-85o.odsek-2
+     */
+    public function appliesToAddress(ActiveRow $address, DateTime $deliveryDate): bool
     {
         return $this->applies(
-            issueDate: $invoice->created_date,
-            companyId: $invoice->buyer_id,
-            taxId: $invoice->buyer_tax_id,
-            countryCode: $invoice->buyer_country->iso_code ?? $this->countriesRepository->defaultCountry()->iso_code,
-        );
-    }
-
-    public function appliesToAddress(ActiveRow $address, DateTime $issueDate): bool
-    {
-        return $this->applies(
-            issueDate: $issueDate,
+            deliveryDate: $deliveryDate,
             companyId: $address->company_id,
             taxId: $address->company_tax_id,
             countryCode: $address->country->iso_code,
         );
     }
 
-    private function applies(DateTime $issueDate, ?string $companyId, ?string $taxId, string $countryCode): bool
+    private function applies(DateTime $deliveryDate, ?string $companyId, ?string $taxId, string $countryCode): bool
     {
-        if ($this->enabledFrom === null || $issueDate < $this->enabledFrom) {
+        if ($this->enabledFrom === null || $deliveryDate < $this->enabledFrom) {
             return false;
         }
 

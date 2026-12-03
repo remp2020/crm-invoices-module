@@ -92,6 +92,7 @@ class InvoicesRepository extends Repository
             'created_date' => $isBackdated ? $invoiceNumber->delivered_at : $now,
             'updated_date' => $now,
             'invoice_number_id' => $invoiceNumber,
+            'issue_mode' => $issueMode->value,
         ];
 
         $invoice = $this->getTransaction()->wrap(function () use ($data, $payment) {
@@ -112,6 +113,10 @@ class InvoicesRepository extends Repository
 
     final public function updateItems(ActiveRow $invoice): void
     {
+        if ($invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value) {
+            throw new \RuntimeException("Electronic invoice [{$invoice->id}] cannot be changed.");
+        }
+
         $payment = $invoice->related('payments')->fetch();
 
         $this->getTransaction()->wrap(function () use ($invoice, $payment) {
@@ -125,6 +130,10 @@ class InvoicesRepository extends Repository
 
     final public function update(ActiveRow &$invoice, $data): bool
     {
+        if ($invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value) {
+            throw new \RuntimeException("Electronic invoice [{$invoice->id}] cannot be changed.");
+        }
+
         $data['updated_date'] = new DateTime();
         return parent::update($invoice, $data);
     }

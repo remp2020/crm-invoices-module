@@ -10,6 +10,7 @@ use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -115,26 +116,26 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public function testNotApplicableBeforeEnabledFrom(): void
     {
-        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
         $this->electronicInvoicingPolicy->setEnabledFrom('+1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public function testTotalsMatchPaidAmount(): void
     {
         // 7.99 / 1.23 = 6.4959 => net 6.50; 6.50 * 23% = 1.495 would round VAT to 1.50 and total to 8.00
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $invoice = $this->createInvoice(
             companyId: '87654321',
             companyTaxId: '2021987654',
             items: [new DonationPaymentItem('Subscription', 7.99, 23)],
         );
-        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
         $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
 
@@ -191,8 +192,8 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function testGenerateInvoiceXmlAsString(): void
     {
-        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
         $xml = $this->parse($this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch()));
         $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
@@ -200,8 +201,8 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function testGenerateInvoiceXmlAsStringNotApplicable(): void
     {
-        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
 
         $this->expectException(InvoiceGenerationException::class);
         $this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch());
@@ -209,25 +210,25 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function testNotApplicableWithoutCompanyId(): void
     {
-        $invoice = $this->createInvoice(companyId: null, companyTaxId: '2021987654');
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: '2021987654');
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public function testNotApplicableWithoutEndpoint(): void
     {
-        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: null);
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: null);
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public function testGenerate(): void
     {
-        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', companyVatId: 'SK2021987654');
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
-        $this->assertTrue($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', companyVatId: 'SK2021987654');
+        $this->assertSame(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
 
         $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
 
@@ -269,19 +270,20 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function testNotApplicableForForeignBuyer(): void
     {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $invoice = $this->createInvoice(
             companyId: '12345678',
             companyTaxId: '1234567890',
             companyVatId: 'CZ12345678',
             countryCode: 'CZ',
         );
-        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public function testNotApplicableForReverseCharge(): void
     {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $invoice = $this->createInvoice(
             companyId: '12345678',
             companyTaxId: '1234567890',
@@ -289,9 +291,8 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
             countryCode: 'CZ',
             reverseCharge: true,
         );
-        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $this->assertFalse($this->electronicInvoicingPolicy->appliesToInvoice($invoice));
+        $this->assertSame(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
 
     public static function appliesToAddressDataProvider(): array
@@ -301,35 +302,35 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
                 'companyId' => '87654321',
                 'companyTaxId' => '2021987654',
                 'countryCode' => 'SK',
-                'issueDate' => 'now',
+                'deliveryDate' => 'now',
                 'expected' => true,
             ],
             'BeforeEnabledFrom' => [
                 'companyId' => '87654321',
                 'companyTaxId' => '2021987654',
                 'countryCode' => 'SK',
-                'issueDate' => '-2 days',
+                'deliveryDate' => '-2 days',
                 'expected' => false,
             ],
             'WithoutCompanyId' => [
                 'companyId' => null,
                 'companyTaxId' => '2021987654',
                 'countryCode' => 'SK',
-                'issueDate' => 'now',
+                'deliveryDate' => 'now',
                 'expected' => false,
             ],
             'WithoutEndpoint' => [
                 'companyId' => '87654321',
                 'companyTaxId' => null,
                 'countryCode' => 'SK',
-                'issueDate' => 'now',
+                'deliveryDate' => 'now',
                 'expected' => false,
             ],
             'ForeignBuyer' => [
                 'companyId' => '12345678',
                 'companyTaxId' => '1234567890',
                 'countryCode' => 'CZ',
-                'issueDate' => 'now',
+                'deliveryDate' => 'now',
                 'expected' => false,
             ],
         ];
@@ -340,7 +341,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         ?string $companyId,
         ?string $companyTaxId,
         string $countryCode,
-        string $issueDate,
+        string $deliveryDate,
         bool $expected,
     ): void {
         $user = $this->inject(UserManager::class)->addNewUser('peppol@example.com', false, 'unknown', null, false);
@@ -361,15 +362,15 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         );
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
 
-        $applies = $this->electronicInvoicingPolicy->appliesToAddress($address, new DateTime($issueDate));
+        $applies = $this->electronicInvoicingPolicy->appliesToAddress($address, new DateTime($deliveryDate));
 
         $this->assertSame($expected, $applies);
     }
 
     public function testMailAttachmentsWithElectronicInvoice(): void
     {
-        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
         $payment = $invoice->related('payments')->fetch();
 
         $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
@@ -381,8 +382,8 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
     public function testMailAttachmentsWithoutElectronicInvoice(): void
     {
-        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
         $payment = $invoice->related('payments')->fetch();
 
         $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);

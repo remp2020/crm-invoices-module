@@ -305,7 +305,7 @@ class InvoiceGenerator
             $payment = $this->paymentsRepository->find($payment->id);
         }
 
-        if (!$this->electronicInvoicingPolicy->appliesToInvoice($invoice)) {
+        if ($invoice->issue_mode !== InvoiceIssueModeEnum::Electronic->value) {
             return [$this->renderInvoicePDFAttachment($payment)];
         }
 
@@ -332,7 +332,7 @@ class InvoiceGenerator
     public function generateInvoiceXmlAsString(ActiveRow $payment): string
     {
         $invoice = $payment->invoice;
-        if ($invoice === null || !$this->electronicInvoicingPolicy->appliesToInvoice($invoice)) {
+        if ($invoice === null || $invoice->issue_mode !== InvoiceIssueModeEnum::Electronic->value) {
             throw new InvoiceGenerationException("Electronic invoice cannot be generated for payment VS {$payment->variable_symbol}.");
         }
 

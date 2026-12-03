@@ -92,19 +92,29 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
             'PrivatePerson' => [
                 'companyId' => null,
                 'companyTaxId' => null,
+                'paidAt' => 'now',
                 'enabledFrom' => '-1 month',
                 'expectedIssueMode' => InvoiceIssueModeEnum::Pdf,
             ],
             'DomesticCompany' => [
                 'companyId' => '87654321',
                 'companyTaxId' => '2021987654',
+                'paidAt' => 'now',
                 'enabledFrom' => '-1 month',
                 'expectedIssueMode' => InvoiceIssueModeEnum::Electronic,
             ],
             'DomesticCompanyBeforeEnabledFrom' => [
                 'companyId' => '87654321',
                 'companyTaxId' => '2021987654',
+                'paidAt' => 'now',
                 'enabledFrom' => '+1 day',
+                'expectedIssueMode' => InvoiceIssueModeEnum::Pdf,
+            ],
+            'DomesticCompanyPaidBeforeEnabledFrom' => [
+                'companyId' => '87654321',
+                'companyTaxId' => '2021987654',
+                'paidAt' => '-2 days',
+                'enabledFrom' => '-1 day',
                 'expectedIssueMode' => InvoiceIssueModeEnum::Pdf,
             ],
         ];
@@ -114,11 +124,12 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
     public function testIssueModeOfGeneratableInvoice(
         ?string $companyId,
         ?string $companyTaxId,
+        string $paidAt,
         string $enabledFrom,
         InvoiceIssueModeEnum $expectedIssueMode,
     ): void {
         $this->electronicInvoicingPolicy->setEnabledFrom($enabledFrom);
-        $payment = $this->addPayment($this->getUser(), new DateTime(), new DateTime());
+        $payment = $this->addPayment($this->getUser(), new DateTime($paidAt), new DateTime($paidAt));
         $this->addUserAddress('invoice', $companyId, $companyTaxId);
 
         $status = $this->resolver->resolve($payment);

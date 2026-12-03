@@ -65,18 +65,16 @@ class PaymentInvoiceStatusResolver
         ?ActiveRow $invoiceAddress,
     ): ?InvoiceIssueModeEnum {
         if ($payment->invoice !== null) {
-            $isElectronic = $this->electronicInvoicingPolicy->appliesToInvoice(
-                invoice: $payment->invoice,
-            );
-        } elseif ($invoiceable && $invoiceAddress !== null) {
-            $isElectronic = $this->electronicInvoicingPolicy->appliesToAddress(
-                address: $invoiceAddress,
-                issueDate: new DateTime(),
-            );
-        } else {
+            return InvoiceIssueModeEnum::from($payment->invoice->issue_mode);
+        }
+        if (!$invoiceable || $invoiceAddress === null) {
             return null;
         }
 
+        $isElectronic = $this->electronicInvoicingPolicy->appliesToAddress(
+            address: $invoiceAddress,
+            deliveryDate: $payment->paid_at,
+        );
         return $isElectronic ? InvoiceIssueModeEnum::Electronic : InvoiceIssueModeEnum::Pdf;
     }
 

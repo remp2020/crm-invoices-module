@@ -8,6 +8,8 @@ use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -840,11 +842,83 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
             $this->assertEquals(1, $this->invoiceNumbersRepository->totalCount());
             $this->assertEquals($preRegisteredNumber->delivered_at, $invoice->created_date);
         }
+        $expectedIssueMode = $shouldIssueElectronic ? InvoiceIssueModeEnum::Electronic : InvoiceIssueModeEnum::Pdf;
+        $this->assertEquals($expectedIssueMode->value, $invoice->issue_mode);
+    }
+
+    public function testIssuedInvoiceKeepsIssueMode(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 month');
+        $user = $this->getUser();
+        $paidAt = new DateTime('-1 hour');
+        $payment = $this->addPayment($user, $paidAt, $paidAt);
+        $address = $this->addUserAddress('invoice', company: true);
+        $this->invoiceGenerator->createInvoice($user, $payment);
+
+        $this->getRepository(AddressesRepository::class)->update($address, ['company_tax_id' => null]);
+        $this->electronicInvoicingPolicy->setEnabledFrom('+1 day');
+
+        $payment = $this->paymentsRepository->find($payment->id);
+        $status = $this->inject(PaymentInvoiceStatusResolver::class)->resolve($payment);
+        $this->assertEquals(InvoiceIssueModeEnum::Electronic, $status->getIssueMode());
+    }
+
+    public function testElectronicInvoiceCannotBeUpdated(): void
+    {
+        $invoice = $this->createElectronicInvoice();
+
+        $this->expectException(\RuntimeException::class);
+        $this->invoicesRepository->update($invoice, ['buyer_name' => 'Changed']);
+    }
+
+    public function testElectronicInvoiceItemsCannotBeRecreated(): void
+    {
+        $invoice = $this->createElectronicInvoice();
+
+        $this->expectException(\RuntimeException::class);
+        $this->invoicesRepository->updateItems($invoice);
+    }
+
+    public function testElectronicInvoiceItemCannotBeUpdated(): void
+    {
+        $invoice = $this->createElectronicInvoice();
+        $invoiceItemsRepository = $this->getRepository(InvoiceItemsRepository::class);
+        $item = $invoiceItemsRepository->add($invoice->id, 'Support', 1, 12.30, 10, 23, 'EUR');
+
+        $this->expectException(\RuntimeException::class);
+        $invoiceItemsRepository->update($item, ['text' => 'Changed']);
+    }
+
+    public function testPdfInvoiceCanBeUpdated(): void
+    {
+        $user = $this->getUser();
+        $paidAt = new DateTime('-1 hour');
+        $payment = $this->addPayment($user, $paidAt, $paidAt);
+        $this->addUserAddress('invoice', company: true);
+        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+
+        $this->invoicesRepository->update($invoice, ['buyer_name' => 'Changed']);
+
+        $this->assertEquals(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
+        $this->assertEquals('Changed', $invoice->buyer_name);
     }
 
     /* *******************************************************************
      * Helper functions
      * ***************************************************************** */
+
+    private function createElectronicInvoice(): ActiveRow
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 month');
+        $user = $this->getUser();
+        $paidAt = new DateTime('-1 hour');
+        $payment = $this->addPayment($user, $paidAt, $paidAt);
+        $this->addUserAddress('invoice', company: true);
+
+        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+        $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
+        return $invoice;
+    }
 
     private function getUser(): ActiveRow
     {

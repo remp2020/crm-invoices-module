@@ -3,6 +3,8 @@
 namespace Crm\InvoicesModule\Repositories;
 
 use Crm\ApplicationModule\Models\Database\Repository;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Nette\Database\Table\ActiveRow;
 
 class InvoiceItemsRepository extends Repository
 {
@@ -19,5 +21,14 @@ class InvoiceItemsRepository extends Repository
             'vat' => $vat,
             'currency' => $currency,
         ]);
+    }
+
+    public function update(ActiveRow &$row, $data)
+    {
+        if ($row->invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value) {
+            throw new \RuntimeException("Electronic invoice [{$row->invoice_id}] cannot be changed.");
+        }
+
+        return parent::update($row, $data);
     }
 }
