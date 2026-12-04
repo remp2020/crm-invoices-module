@@ -11,6 +11,8 @@ class ElectronicInvoicingPolicy
 {
     private ?DateTime $enabledFrom = null;
 
+    private ?string $issueDelay = null;
+
     public function __construct(
         private readonly CountriesRepository $countriesRepository,
     ) {
@@ -24,6 +26,26 @@ class ElectronicInvoicingPolicy
     public function getEnabledFrom(): ?DateTime
     {
         return $this->enabledFrom;
+    }
+
+    /**
+     * Gives the buyer time to check the invoice details before the electronic invoice is issued. It can't be changed
+     * afterward.
+     *
+     * @param string|null $issueDelay Relative time format, e.g. '3 days'.
+     */
+    public function setIssueDelay(?string $issueDelay): void
+    {
+        $this->issueDelay = $issueDelay;
+    }
+
+    public function scheduledIssueAt(ActiveRow $payment): DateTime
+    {
+        $issueAt = clone $payment->paid_at;
+        if ($this->issueDelay !== null) {
+            $issueAt->modify('+' . $this->issueDelay);
+        }
+        return $issueAt;
     }
 
     /**

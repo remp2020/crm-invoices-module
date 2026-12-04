@@ -1,0 +1,47 @@
+<div class="alert alert-warning">{_invoices.component.electronic_invoice_summary.warning}</div>
+
+<h4>{_invoices.invoice_template.buyer}</h4>
+<div class="row">
+  <div class="col-sm-6">
+    <p>
+      {$invoiceAddress->company_name}<br>
+      {$invoiceAddress->street} {$invoiceAddress->number}<br>
+      {$invoiceAddress->zip} {$invoiceAddress->city}<br>
+      {$invoiceAddress->country->name}
+    </p>
+  </div>
+  <div class="col-sm-6">
+    <p>
+      <b>{_invoices.invoice_template.company_id}:</b>&nbsp;{$invoiceAddress->company_id}<br>
+      <b>{_invoices.invoice_template.company_tax_id}:</b>&nbsp;{$invoiceAddress->company_tax_id}<br>
+      <b>{_invoices.invoice_template.company_vat_id}:</b>&nbsp;{$invoiceAddress->company_vat_id ?? '-'}
+    </p>
+  </div>
+</div>
+
+<table class="table table-condensed">
+  <thead>
+    <tr>
+      <th>{_invoices.component.electronic_invoice_summary.item}</th>
+      <th class="text-right">{_invoices.component.electronic_invoice_summary.count}</th>
+      <th class="text-right">{_invoices.component.electronic_invoice_summary.vat}</th>
+      <th class="text-right">{_invoices.component.electronic_invoice_summary.amount_without_vat}</th>
+      <th class="text-right">{_invoices.component.electronic_invoice_summary.amount}</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr n:foreach="$payment->related('payment_items') as $item">
+      <td>{$item->name}</td>
+      <td class="text-right">{$item->count}</td>
+      <td class="text-right">{$item->vat} %</td>
+      <td class="text-right">{$item->amount_without_vat * $item->count|price}</td>
+      <td class="text-right">{$item->amount * $item->count|price}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <th colspan="4">{_invoices.component.electronic_invoice_summary.total}</th>
+      <th class="text-right">{$payment->amount|price}</th>
+    </tr>
+  </tfoot>
+</table>

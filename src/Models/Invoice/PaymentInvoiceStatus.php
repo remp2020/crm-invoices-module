@@ -3,6 +3,7 @@
 namespace Crm\InvoicesModule\Models\Invoice;
 
 use Crm\InvoicesModule\Models\BillingDataProviderInterface;
+use DateTime;
 
 /**
  * Answers "what can be done about this payment's invoice, and if nothing, why".
@@ -20,6 +21,8 @@ final class PaymentInvoiceStatus
         public readonly bool $periodExpired,
         public readonly bool $hasInvoiceAddress,
         public readonly ?string $blockedReasonKey,
+        /** Electronic invoice waits for the confirmation of invoice details, at most until this time. */
+        public readonly ?DateTime $pendingConfirmationUntil = null,
     ) {
     }
 
@@ -65,6 +68,7 @@ final class PaymentInvoiceStatus
         return !$this->isDownloadable()
             && !$this->isExternal()
             && $this->invoiceable
-            && $this->hasInvoiceAddress;
+            && $this->hasInvoiceAddress
+            && $this->pendingConfirmationUntil === null;
     }
 }

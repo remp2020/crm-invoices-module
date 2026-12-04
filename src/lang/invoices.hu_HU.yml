@@ -15,9 +15,19 @@ frontend:
             how_to_view: 'Az XML számlát könyvelőprogramjában vagy e-számlázási szolgáltatásban tekintheti meg.'
         close: Bezárás
         invoice_details: Számlázási adatok
+        pending_confirmation: 'A számla kiállításának időpontja: %issue_at%'
 
         edit: Számla szerkesztése
         invoice: Számla
+    pending_invoice_confirmation:
+        title: 'Számlázási adatok'
+        text: 'A(z) %company_name% részére a %paid_at% napi fizetéshez tartozó elektronikus számlát automatikusan %issue_at% napján állítjuk ki. Ha megerősíti számlázási adatai helyességét, azonnal kiállítjuk. A számla kiállítása után az adatok már nem módosíthatók.'
+        button: 'Ellenőrzés és kiállítás most'
+        change: 'Számlázási adatok módosítása'
+        confirm: 'Az adatok helyesek, számla kiállítása'
+        success: 'Köszönjük, az elektronikus számlát néhány percen belül kiállítjuk.'
+        changed: 'A számlázási adatok időközben megváltoztak, kérjük, ellenőrizze őket újra.'
+
     invoice_details:
         title: Számlázási adatok
         invoices_link_prefix: "Eddig kiállított számláit itt találhatja meg:"
@@ -102,6 +112,9 @@ admin:
         generate: Létrehozás
         scheduled: "Számlák létrehozása betervezve, kérjük, várjon."
 
+    issue_electronic_invoice:
+        success: 'Az elektronikus számla kiállításra került.'
+        changed: 'A fizetés vagy a számlázási cím időközben megváltozott. Ellenőrizze őket, és állítsa ki újra a számlát.'
     edit:
         title: Számla szerkesztése
         edit_invoice: Előfizető címének szerkesztése
@@ -149,6 +162,18 @@ component:
             marked_not_invoiceable: The payment is marked as not invoiceable.
             missing_invoice_address: The user has no invoice address.
             country_mismatch: The payment country doesn't match the invoice address country.
+        pending_confirmation: 'Az ügyfél megerősítésére vár, kiállítás: %issue_at%.'
+        issue_now:
+            button: 'Kiállítás most'
+            title: 'Elektronikus számla kiállítása'
+    electronic_invoice_summary:
+        warning: 'A kiállított elektronikus számla nem módosítható és nem törölhető. Kérjük, ellenőrizze az összes adatot.'
+        item: 'Tétel'
+        count: 'Mennyiség'
+        vat: 'ÁFA'
+        amount_without_vat: 'ÁFA nélkül'
+        amount: 'ÁFÁ-val'
+        total: 'Összesen'
 
 form:
     invoice:

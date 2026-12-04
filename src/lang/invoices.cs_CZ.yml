@@ -18,6 +18,16 @@ frontend:
         close: Zavřít
         edit: Upravit fakturu
         invoice_details: Fakturační údaje
+        pending_confirmation: 'Faktura bude vystavena %issue_at%'
+
+    pending_invoice_confirmation:
+        title: 'Fakturační údaje'
+        text: 'Elektronickou fakturu pro %company_name% k platbě ze dne %paid_at% vystavíme automaticky %issue_at%. Pokud potvrdíte správnost fakturačních údajů, vystavíme ji hned. Po vystavení faktury je už nebude možné změnit.'
+        button: 'Zkontrolovat a vystavit hned'
+        change: 'Změnit fakturační údaje'
+        confirm: 'Údaje jsou správné, vystavit fakturu'
+        success: 'Děkujeme, elektronickou fakturu vystavíme během několika minut.'
+        changed: 'Fakturační údaje se mezitím změnily, zkontrolujte je prosím znovu.'
 
     invoice_details:
         title: Fakturační údaje
@@ -108,6 +118,9 @@ admin:
         invoices: Faktury
         generate: Vygeneruj
         scheduled: "Generování faktur bylo naplánováno, chvíli počkejte."
+    issue_electronic_invoice:
+        success: 'Elektronická faktura byla vystavena.'
+        changed: 'Údaje platby nebo fakturační adresa se mezitím změnily. Zkontrolujte je a vystavte fakturu znovu.'
     edit:
         title: Úprava faktury
         edit_invoice: Upravit adresu odběratele
@@ -157,6 +170,18 @@ component:
             marked_not_invoiceable: Platba je označena jako nefakturovatelná.
             missing_invoice_address: Uživatel nemá vyplněnou fakturační adresu.
             country_mismatch: Země platby se neshoduje se zemí fakturační adresy.
+        pending_confirmation: 'Čeká na potvrzení zákazníkem, vystaví se %issue_at%.'
+        issue_now:
+            button: 'Vystavit hned'
+            title: 'Vystavit elektronickou fakturu'
+    electronic_invoice_summary:
+        warning: 'Elektronickou fakturu po vystavení nelze upravit ani smazat. Zkontrolujte prosím všechny údaje.'
+        item: 'Položka'
+        count: 'Počet'
+        vat: 'DPH'
+        amount_without_vat: 'Bez DPH'
+        amount: 'S DPH'
+        total: 'Celkem'
 
 form:
     invoice:

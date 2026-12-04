@@ -20,6 +20,7 @@ class PaymentInvoiceStatusResolver
         private readonly InvoicesRepository $invoicesRepository,
         private readonly AddressesRepository $addressesRepository,
         private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
     }
 
@@ -43,16 +44,23 @@ class PaymentInvoiceStatusResolver
 
         $invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
         $invoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment);
+        $issueMode = $this->resolveIssueMode($payment, $invoiceable, $invoiceAddress);
+
+        $pendingConfirmationUntil = null;
+        if (!$invoiceExists && $issueMode === InvoiceIssueModeEnum::Electronic) {
+            $pendingConfirmationUntil = $this->invoiceDetailsConfirmation->pendingUntil($payment, $invoiceAddress);
+        }
 
         return new PaymentInvoiceStatus(
             billingProvider: null,
             invoiceExists: $invoiceExists,
-            issueMode: $this->resolveIssueMode($payment, $invoiceable, $invoiceAddress),
+            issueMode: $issueMode,
             invoiceable: $invoiceable,
             periodExpired: $payment->paid_at !== null
                 && !$this->invoicesRepository->paymentInInvoiceablePeriod($payment, new DateTime()),
             hasInvoiceAddress: $invoiceAddress !== null,
             blockedReasonKey: $this->resolveBlockedReasonKey($payment, $invoiceAddress),
+            pendingConfirmationUntil: $pendingConfirmationUntil,
         );
     }
 

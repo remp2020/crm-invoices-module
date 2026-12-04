@@ -6,9 +6,12 @@ use Contributte\PdfResponse\PdfResponse;
 use Crm\ApplicationModule\Presenters\FrontendPresenter;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
+use Crm\UsersModule\Repositories\AddressesRepository;
+use Nette\Application\Attributes\Requires;
 use Nette\Application\BadRequestException;
 use Nette\Application\Responses\TextResponse;
 
@@ -18,6 +21,8 @@ class InvoicesPresenter extends FrontendPresenter
         private readonly InvoiceGenerator $invoiceGenerator,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
+        private readonly AddressesRepository $addressesRepository,
     ) {
         parent::__construct();
     }
@@ -67,6 +72,28 @@ class InvoicesPresenter extends FrontendPresenter
         $httpResponse->setContentType('application/xml', 'utf-8');
         $httpResponse->setHeader('Content-Disposition', 'attachment; filename="' . $payment->invoice->invoice_number->number . '.xml"');
         $this->sendResponse(new TextResponse($xml));
+    }
+
+    #[Requires(methods: 'POST', sameOrigin: true)]
+    public function actionConfirmInvoiceDetails($id, int $addressUpdatedAt)
+    {
+        [$user, $payment] = $this->getUserPayment($id);
+
+        $status = $this->paymentInvoiceStatusResolver->resolve($payment);
+        if ($status->pendingConfirmationUntil === null) {
+            $this->redirect(':Payments:Payments:my');
+        }
+
+        $invoiceAddress = $this->addressesRepository->address($user, 'invoice');
+        if ($invoiceAddress->updated_at->getTimestamp() !== $addressUpdatedAt) {
+            $this->flashMessage($this->translator->translate('invoices.frontend.pending_invoice_confirmation.changed'), 'warning');
+            $this->redirect(':Payments:Payments:my');
+        }
+
+        $this->invoiceDetailsConfirmation->confirm($user);
+
+        $this->flashMessage($this->translator->translate('invoices.frontend.pending_invoice_confirmation.success'));
+        $this->redirect(':Payments:Payments:my');
     }
 
     private function getUserPayment($id)

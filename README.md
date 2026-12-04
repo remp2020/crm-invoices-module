@@ -33,7 +33,7 @@ extensions:
 
 ### Scheduled commands
 
-Module doesn't provide any commands, that should be scheduled for execution periodically.
+* `invoices:issue-pending-electronic`: Issues electronic invoices whose issue delay passed (see [Issue delay](#issue-delay)). Run it hourly if the issue delay is configured.
 
 ### Service commands
 
@@ -163,6 +163,25 @@ electronicInvoicingPolicy:
 `ElectronicInvoicingPolicy` decides which invoices are issued electronically: invoices issued on or after the configured date to domestic buyers (buyer's country is the default country) with company ID (`buyer_id`). Foreign buyers, including reverse-charge invoices, are excluded. Currently only Slovak entities are supported; they are identified within PEPPOL network by DIČ (scheme `0245`). If buyer's DIČ is missing, electronic invoice is not generated.
 
 Payment means (UNTDID 4461 code) of the invoice is based on the payment instrument declared by the payment gateway (see `PaymentInstrumentInterface` in PaymentsModule): card (`48`), bank transfer (`30`, including supplier's IBAN) or online payment service (`68`). Payments of gateways not declaring the instrument are marked as mutually defined (`ZZZ`).
+
+### Issue delay
+
+Electronic invoice can't be changed once issued. Optionally, its issuance can be delayed to give the buyer time to check the invoice details:
+
+```neon
+electronicInvoicingPolicy:
+    setup:
+        - setEnabledFrom('2027-01-01')
+        - setIssueDelay('3 days')
+```
+
+Until `paid_at` + delay, `InvoiceGenerator::createInvoice()` throws `InvoicePendingConfirmationException` (a `PaymentNotInvoiceableException`) instead of issuing the invoice, unless the invoice details are confirmed (`InvoiceDetailsConfirmation`):
+
+- the user saved the invoice details after the payment (`UserInvoiceFormFactory`, `ChangeInvoiceDetailsFormFactory`); such invoices are issued right away,
+- the payment is a recurrent charge and the company ID and DIČ of the invoice address match the invoice of the previous payment,
+- an admin issued the invoice from the payment detail.
+
+`invoices:issue-pending-electronic` issues the invoices once the delay passes. Keep the invoiceable period (`generate_invoice_limit_from*` configs) longer than the delay, otherwise the invoices won't be issued at all.
 
 When electronic invoice is applicable, `InvoiceGenerator::renderInvoiceMailAttachments()` returns both XML and PDF attachments. The XML invoice is the legally binding document; the PDF is marked as a preview (watermark and `$isPreview` template variable).
 

@@ -10,6 +10,7 @@ use Crm\InvoicesModule\Forms\ChangeInvoiceFormFactory;
 use Crm\InvoicesModule\Forms\ChangeInvoiceItemsFormFactory;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceSandbox;
@@ -37,6 +38,7 @@ class InvoicesAdminPresenter extends AdminPresenter
         private readonly ChangeInvoiceItemsFormFactory $changeInvoiceItemsFormFactory,
         private readonly AddressesRepository $addressesRepository,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
         parent::__construct();
     }
@@ -76,6 +78,34 @@ class InvoicesAdminPresenter extends AdminPresenter
         }
 
         $this->sendResponse($pdf);
+    }
+
+    /**
+     * Issues electronic invoice waiting for the confirmation of invoice details. Admin confirms them on behalf of the
+     * buyer.
+     *
+     * @admin-access-level write
+     */
+    public function actionIssueElectronicInvoice($id, int $addressUpdatedAt)
+    {
+        $payment = $this->paymentsRepository->find($id);
+        if (!$payment) {
+            throw new BadRequestException();
+        }
+
+        // admin confirmed the invoice details shown in the modal, they must not have changed since
+        $status = $this->paymentInvoiceStatusResolver->resolve($payment);
+        $invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
+        if ($status->pendingConfirmationUntil === null || $invoiceAddress->updated_at->getTimestamp() !== $addressUpdatedAt) {
+            $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.changed'), 'error');
+            $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
+        }
+
+        $this->invoiceDetailsConfirmation->confirmPayment($payment);
+        $this->invoiceGenerator->createInvoice($payment->user, $payment);
+
+        $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.success'));
+        $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
     }
 
     /**

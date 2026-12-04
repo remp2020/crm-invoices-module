@@ -18,6 +18,16 @@ frontend:
         close: Close
         edit: Edit invoice
         invoice_details: Invoice details
+        pending_confirmation: 'Invoice will be issued on %issue_at%'
+
+    pending_invoice_confirmation:
+        title: 'Invoice details'
+        text: 'The electronic invoice for %company_name% for the payment of %paid_at% will be issued automatically on %issue_at%. If you confirm your invoice details are correct, we''ll issue it right away. They can''t be changed once the invoice is issued.'
+        button: 'Review and issue now'
+        change: 'Change invoice details'
+        confirm: 'Details are correct, issue the invoice'
+        success: 'Thank you, the electronic invoice will be issued within a few minutes.'
+        changed: 'Invoice details have changed in the meantime, please review them again.'
 
     invoice_details:
         title: Invoice details
@@ -109,6 +119,9 @@ admin:
         invoices: Invoices
         generate: Generate
         scheduled: "Batch generation was scheduled, please wait."
+    issue_electronic_invoice:
+        success: 'Electronic invoice has been issued.'
+        changed: 'Payment or invoice address changed in the meantime. Check them and issue the invoice again.'
     edit:
         title: Edit invoice
         edit_invoice: Edit buyer address
@@ -158,6 +171,18 @@ component:
             marked_not_invoiceable: The payment is marked as not invoiceable.
             missing_invoice_address: The user has no invoice address.
             country_mismatch: The payment country doesn't match the invoice address country.
+        pending_confirmation: 'Waiting for customer confirmation, will be issued on %issue_at%.'
+        issue_now:
+            button: 'Issue now'
+            title: 'Issue electronic invoice'
+    electronic_invoice_summary:
+        warning: 'Once issued, the electronic invoice can''t be edited or deleted. Please check all details.'
+        item: 'Item'
+        count: 'Count'
+        vat: 'VAT'
+        amount_without_vat: 'Without VAT'
+        amount: 'With VAT'
+        total: 'Total'
 
 form:
     invoice:

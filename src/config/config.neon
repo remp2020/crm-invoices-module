@@ -22,6 +22,7 @@ services:
 	vatIdConsultationsRepository: Crm\InvoicesModule\Repositories\VatIdConsultationsRepository
 
 	- Crm\InvoicesModule\Commands\SendInvoiceCommand
+	- Crm\InvoicesModule\Commands\IssuePendingElectronicInvoicesCommand
 
 	- Crm\InvoicesModule\Components\ChangePaymentCountryWarningWidget\ChangePaymentCountryWarningWidget
 	- Crm\InvoicesModule\Components\DownloadReceiptButton\DownloadReceiptButton
@@ -32,6 +33,7 @@ services:
 	- Crm\InvoicesModule\Components\InvoiceLabel\InvoiceLabel
 	- Crm\InvoicesModule\Components\InvoiceButton\InvoiceAdminButtonFactory
 	- Crm\InvoicesModule\Components\InvoiceButton\InvoiceFrontendButtonFactory
+	- Crm\InvoicesModule\Components\PendingInvoiceConfirmationWidget\PendingInvoiceConfirmationWidget
 	- Crm\InvoicesModule\Components\InvoiceAdminHeaderButton\InvoiceAdminHeaderButton
 	- Crm\InvoicesModule\Components\PaymentInvoiceDetailWidget\PaymentInvoiceDetailWidget
 	- Crm\InvoicesModule\Components\PaymentSuccessInvoiceWidget\PaymentSuccessInvoiceWidget
@@ -52,6 +54,7 @@ services:
 
 	- Crm\InvoicesModule\Events\AddressChangedHandler
 	- Crm\InvoicesModule\Events\AddressRemovedHandler
+	- Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler
 	- Crm\InvoicesModule\Events\NewAddressHandler
 	- Crm\InvoicesModule\Events\PaymentStatusChangeHandler
 	- Crm\InvoicesModule\Forms\ChangeInvoiceDetailsFormFactory
@@ -67,6 +70,7 @@ services:
 	- Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator
 	- Crm\InvoicesModule\Models\Vat\VatModeDetector
 	- Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver
+	- Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation
 
 	euVatValidator:
 		factory: Crm\InvoicesModule\Models\Api\EuVatValidator

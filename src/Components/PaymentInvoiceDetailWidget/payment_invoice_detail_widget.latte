@@ -41,10 +41,17 @@
     <span n:if="$invoice->buyer_vat_id"><b>{_invoices.invoice_template.company_vat_id}:</b>&nbsp;{$invoice->buyer_vat_id}</span>
   </li>
 {else}
-  <li class="list-group-item" n:if="$payment->invoice_number_id">
+  <li class="list-group-item" n:if="$payment->invoice_number_id && !$status->pendingConfirmationUntil">
     <small>{_invoices.component.payment_invoice_detail_widget.invoice_number_reserved, ['number' => $payment->invoice_number->number]}</small>
   </li>
-  {if $status->isGeneratable()}
+  {if $status->pendingConfirmationUntil}
+  <li class="list-group-item" style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+    <span>{_invoices.component.payment_invoice_detail_widget.pending_confirmation, ['issue_at' => ($status->pendingConfirmationUntil|userDate)]}</span>
+    <button type="button" class="btn btn-sm btn-default" data-toggle="modal" data-target="#issue-electronic-invoice-modal-{$payment->id}">
+      <i class="fa fa-file-code"></i> {_invoices.component.payment_invoice_detail_widget.issue_now.button}
+    </button>
+  </li>
+  {elseif $status->isGeneratable()}
   <li class="list-group-item">
     <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}" target="_blank" class="btn btn-sm btn-default">
       <i class="fa fa-magic"></i> {_invoices.frontend.invoice_button.generate}
@@ -66,3 +73,23 @@
   {/if}
 {/if}
 </ul>
+
+<div n:if="$status->pendingConfirmationUntil" class="modal fade" id="issue-electronic-invoice-modal-{$payment->id}">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-label="{_invoices.frontend.invoice_button.close}"><span aria-hidden="true">&times;</span></button>
+        <h3>{_invoices.component.payment_invoice_detail_widget.issue_now.title}</h3>
+      </div>
+      <div class="modal-body">
+        {include '../ElectronicInvoiceSummary/electronic_invoice_summary.latte', payment => $payment, invoiceAddress => $invoiceAddress}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">{_invoices.frontend.invoice_button.close}</button>
+        <a href="{plink :Invoices:InvoicesAdmin:issueElectronicInvoice $payment->id, addressUpdatedAt => $invoiceAddress->updated_at->getTimestamp()}" class="btn btn-primary">
+          {_invoices.component.payment_invoice_detail_widget.issue_now.title}
+        </a>
+      </div>
+    </div>
+  </div>
+</div>

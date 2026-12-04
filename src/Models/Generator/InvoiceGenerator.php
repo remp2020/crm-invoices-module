@@ -10,6 +10,7 @@ use Crm\ApplicationModule\Models\Redis\RedisClientFactory;
 use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Redis\RedisClientTraitException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumberInterface;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -46,6 +47,7 @@ class InvoiceGenerator
         private readonly VatProcessor $vatProcessor,
         private readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
         private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
         $this->redisClientFactory = $redisClientFactory;
     }
@@ -143,6 +145,23 @@ class InvoiceGenerator
                 if ($this->electronicInvoicingPolicy->appliesToAddress($invoiceAddress, $payment->paid_at)) {
                     $issueMode = InvoiceIssueModeEnum::Electronic;
                 }
+            }
+
+            if ($issueMode === InvoiceIssueModeEnum::Electronic
+                && $this->invoiceDetailsConfirmation->pendingUntil($payment, $invoiceAddress) !== null
+            ) {
+                // If the buyer removes the tax ID by the time the invoice is generated (after "pending until" date),
+                // we will need to generate PDF invoice instead and backdate its delivery date. Its number
+                // has to be allocated now to keep numbers ascending with issue dates.
+                //
+                // The allocated number will not be used if we proceed with e-invoice after the confirmation period.
+                if ($payment->invoice_number === null && $generateInvoiceNumberForPaidPayment) {
+                    $invoiceNumber = $this->invoiceNumber->getNextInvoiceNumber($payment);
+                    $this->paymentsRepository->update($payment, [
+                        'invoice_number_id' => $invoiceNumber->id,
+                    ]);
+                }
+                throw new InvoicePendingConfirmationException($payment->id);
             }
 
             // Electronic invoice must have "issued_at=now", because the date we sent it to Peppol needs to match with

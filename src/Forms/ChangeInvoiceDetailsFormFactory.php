@@ -9,6 +9,7 @@ use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\DataProvider\DataProviderException;
 use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
 use Crm\ApplicationModule\UI\Form;
+use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\DataProviders\AddressFormDataProviderInterface;
 use Crm\UsersModule\Repositories\AddressChangeRequestsRepository;
@@ -39,6 +40,7 @@ class ChangeInvoiceDetailsFormFactory
         private readonly PaymentsRepository $paymentsRepository,
         private readonly Emitter $hermesEmitter,
         private readonly CountriesSelectItemsBuilder $countriesSelectItemsBuilder,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
     }
 
@@ -208,6 +210,10 @@ class ChangeInvoiceDetailsFormFactory
                     ]), HermesMessage::PRIORITY_LOW);
                 }
             }
+        }
+
+        if ($values['invoice']) {
+            $this->invoiceDetailsConfirmation->confirm($userRow);
         }
     }
 

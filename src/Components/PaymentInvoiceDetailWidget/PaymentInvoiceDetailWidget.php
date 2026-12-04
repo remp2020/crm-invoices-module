@@ -5,6 +5,7 @@ namespace Crm\InvoicesModule\Components\PaymentInvoiceDetailWidget;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
+use Crm\UsersModule\Repositories\AddressesRepository;
 use Nette\Database\Table\ActiveRow;
 
 class PaymentInvoiceDetailWidget extends BaseLazyWidget
@@ -14,6 +15,7 @@ class PaymentInvoiceDetailWidget extends BaseLazyWidget
     public function __construct(
         LazyWidgetManager $lazyWidgetManager,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
+        private readonly AddressesRepository $addressesRepository,
     ) {
         parent::__construct($lazyWidgetManager);
     }
@@ -22,7 +24,12 @@ class PaymentInvoiceDetailWidget extends BaseLazyWidget
     {
         $this->template->payment = $payment;
         $this->template->invoice = $payment->invoice;
-        $this->template->status = $this->paymentInvoiceStatusResolver->resolve($payment);
+        $status = $this->paymentInvoiceStatusResolver->resolve($payment);
+        $this->template->status = $status;
+        $this->template->invoiceAddress = null;
+        if ($status->pendingConfirmationUntil !== null) {
+            $this->template->invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
+        }
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
     }

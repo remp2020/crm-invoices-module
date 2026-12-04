@@ -18,6 +18,12 @@
         <i class="fa fa-edit"></i> {_invoices.frontend.invoice_button.edit}
       </a>
     </li>
+	{elseif $status->pendingConfirmationUntil}
+    <li class="disabled">
+      <a>
+        <i class="fa fa-clock"></i> {_invoices.frontend.invoice_button.pending_confirmation, ['issue_at' => ($status->pendingConfirmationUntil|localizedDate:false,false)]}
+      </a>
+    </li>
 	{elseif $status->isGeneratable()}
     <li>
       <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}" target="_bank">
@@ -31,14 +37,14 @@
       </a>
     </li>
 	{elseif $status->periodExpired}
-    <li>
-      <a class="disabled">
+    <li class="disabled">
+      <a>
         <i class="fa fa-ban"></i> {_invoices.frontend.invoice_button.not_available_anymore}
       </a>
     </li>
 	{else}
-    <li>
-      <a class="disabled">
+    <li class="disabled">
+      <a>
         <i class="fa fa-ban"></i> {_invoices.frontend.invoice_button.no_invoice}
       </a>
     </li>
@@ -46,27 +52,33 @@
 
 {else}
 	{if $status->getIssueMode() === Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum::Electronic}
-		<div class="btn-group electronic-invoice-actions">
-			<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}</a>
-			<button type="button" class="btn btn-sm btn-primary" data-electronic-invoice-dialog="electronic-invoice-info-{$payment->id}" aria-label="{_invoices.frontend.invoice_button.electronic_invoice_info.title}">
-				<i class="fa fa-question-circle"></i>
-			</button>
-		</div>
-		<dialog id="electronic-invoice-info-{$payment->id}" class="electronic-invoice-dialog" aria-labelledby="electronic-invoice-info-{$payment->id}-title">
-			<form method="dialog">
-				<div class="modal-header">
-					<button class="close" aria-label="{_invoices.frontend.invoice_button.close}"><span aria-hidden="true">&times;</span></button>
-					<h4 class="modal-title" id="electronic-invoice-info-{$payment->id}-title">{_invoices.frontend.invoice_button.electronic_invoice_info.title}</h4>
-				</div>
-				<div class="modal-body">
-					<p>{_invoices.frontend.invoice_button.electronic_invoice_info.text}</p>
-					<p>{_invoices.frontend.invoice_button.electronic_invoice_info.how_to_view}</p>
-				</div>
-				<div class="modal-footer">
-					<button class="btn btn-sm btn-default">{_invoices.frontend.invoice_button.close}</button>
-				</div>
-			</form>
-		</dialog>
+		{if $status->pendingConfirmationUntil}
+			<span class="btn btn-sm btn-default disabled">
+				<i class="fa fa-clock"></i> {_invoices.frontend.invoice_button.pending_confirmation, ['issue_at' => ($status->pendingConfirmationUntil|localizedDate:false,false)]}
+			</span>
+		{else}
+			<div class="btn-group electronic-invoice-actions">
+				<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}</a>
+				<button type="button" class="btn btn-sm btn-primary" data-electronic-invoice-dialog="electronic-invoice-info-{$payment->id}" aria-label="{_invoices.frontend.invoice_button.electronic_invoice_info.title}">
+					<i class="fa fa-question-circle"></i>
+				</button>
+			</div>
+			<dialog id="electronic-invoice-info-{$payment->id}" class="electronic-invoice-dialog" aria-labelledby="electronic-invoice-info-{$payment->id}-title">
+				<form method="dialog">
+					<div class="modal-header">
+						<button class="close" aria-label="{_invoices.frontend.invoice_button.close}"><span aria-hidden="true">&times;</span></button>
+						<h4 class="modal-title" id="electronic-invoice-info-{$payment->id}-title">{_invoices.frontend.invoice_button.electronic_invoice_info.title}</h4>
+					</div>
+					<div class="modal-body">
+						<p>{_invoices.frontend.invoice_button.electronic_invoice_info.text}</p>
+						<p>{_invoices.frontend.invoice_button.electronic_invoice_info.how_to_view}</p>
+					</div>
+					<div class="modal-footer">
+						<button class="btn btn-sm btn-default">{_invoices.frontend.invoice_button.close}</button>
+					</div>
+				</form>
+			</dialog>
+		{/if}
 		{if $renderElectronicInvoiceDialogAssets}
 			<style>
 				.electronic-invoice-actions {

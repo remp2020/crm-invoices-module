@@ -8,6 +8,7 @@ use Crm\ApplicationModule\Forms\FormPatterns;
 use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
 use Crm\ApplicationModule\UI\Form;
+use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\UsersModule\DataProviders\AddressFormDataProviderInterface;
 use Crm\UsersModule\Repositories\AddressChangeRequestsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
@@ -31,6 +32,7 @@ class UserInvoiceFormFactory
         private readonly AddressChangeRequestsRepository $addressChangeRequestsRepository,
         private readonly DataProviderManager $dataProviderManager,
         private readonly CountriesSelectItemsBuilder $countriesSelectItemsBuilder,
+        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
     }
 
@@ -161,6 +163,8 @@ class UserInvoiceFormFactory
         if ($changeRequest) {
             $this->addressChangeRequestsRepository->acceptRequest($changeRequest);
         }
+
+        $this->invoiceDetailsConfirmation->confirm($user);
     }
 
     public function formSucceededAfterProviders(Form $form, $values): void

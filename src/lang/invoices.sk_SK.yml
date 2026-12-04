@@ -18,6 +18,16 @@ frontend:
         close: Zavrieť
         edit: Upraviť faktúru
         invoice_details: Fakturačné údaje
+        pending_confirmation: 'Faktúra bude vystavená %issue_at%'
+
+    pending_invoice_confirmation:
+        title: 'Fakturačné údaje'
+        text: 'Elektronickú faktúru pre %company_name% k platbe zo dňa %paid_at% vystavíme automaticky %issue_at%. Ak potvrdíte správnosť fakturačných údajov, vystavíme ju hneď. Po vystavení faktúry ich už nebude možné zmeniť.'
+        button: 'Skontrolovať a vystaviť hneď'
+        change: 'Zmeniť fakturačné údaje'
+        confirm: 'Údaje sú správne, vystaviť faktúru'
+        success: 'Ďakujeme, elektronickú faktúru vystavíme v priebehu niekoľkých minút.'
+        changed: 'Fakturačné údaje sa medzičasom zmenili, skontrolujte ich prosím znova.'
 
     invoice_details:
         title: Fakturačné údaje
@@ -109,6 +119,9 @@ admin:
         invoices: Faktúry
         generate: Vygeneruj
         scheduled: "Generovanie faktúr bolo naplánované, chvíľu počkajte."
+    issue_electronic_invoice:
+        success: 'Elektronická faktúra bola vystavená.'
+        changed: 'Údaje platby alebo fakturačná adresa sa medzičasom zmenili. Skontrolujte ich a vystavte faktúru znova.'
     edit:
         title: Úprava faktúry
         edit_invoice: Upraviť adresu odoberateľa
@@ -158,6 +171,18 @@ component:
             marked_not_invoiceable: Platba je označená ako nefakturovateľná.
             missing_invoice_address: Používateľ nemá vyplnenú fakturačnú adresu.
             country_mismatch: Krajina platby sa nezhoduje s krajinou fakturačnej adresy.
+        pending_confirmation: 'Čaká na potvrdenie zákazníkom, vystaví sa %issue_at%.'
+        issue_now:
+            button: 'Vystaviť hneď'
+            title: 'Vystaviť elektronickú faktúru'
+    electronic_invoice_summary:
+        warning: 'Elektronickú faktúru po vystavení nie je možné upraviť ani zmazať. Skontrolujte, prosím, všetky údaje.'
+        item: 'Položka'
+        count: 'Počet'
+        vat: 'DPH'
+        amount_without_vat: 'Bez DPH'
+        amount: 'S DPH'
+        total: 'Spolu'
 
 form:
     invoice:

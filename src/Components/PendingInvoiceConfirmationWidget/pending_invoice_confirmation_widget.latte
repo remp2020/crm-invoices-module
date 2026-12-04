@@ -1,0 +1,46 @@
+<style>
+  @media (min-width: 768px) {
+    .pending-invoice-confirmation > .row { display: flex; align-items: center; }
+    .pending-invoice-confirmation p { margin-bottom: 0; }
+  }
+</style>
+
+{foreach $payments as $payment}
+<div class="well pending-invoice-confirmation">
+  <div class="row">
+    <div class="col-sm-8">
+      <h4 style="margin-top: 0;">{_invoices.frontend.pending_invoice_confirmation.title}</h4>
+      <p>
+        {capture $companyName}<strong>{$invoiceAddress->company_name}</strong>{/capture}
+        {capture $paidAt}<span class="text-nowrap">{$payment->paid_at|localizedDate:false,false}</span>{/capture}
+        {capture $issueAt}<span class="text-nowrap">{$electronicInvoicingPolicy->scheduledIssueAt($payment)|localizedDate:false,false}</span>{/capture}
+        {_invoices.frontend.pending_invoice_confirmation.text, ['company_name' => $companyName, 'paid_at' => $paidAt, 'issue_at' => $issueAt]|noescape}
+        <a href="{plink :Invoices:Invoices:invoiceDetails}" style="text-decoration: underline;">{_invoices.frontend.pending_invoice_confirmation.change}</a>
+      </p>
+    </div>
+    <div class="col-sm-4">
+      <button type="button" class="btn btn-primary btn-block" data-toggle="modal" data-target="#confirm-invoice-details-{$payment->id}">
+        {_invoices.frontend.pending_invoice_confirmation.button}
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade text-left" id="confirm-invoice-details-{$payment->id}" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <form class="modal-content" method="post" action="{plink :Invoices:Invoices:confirmInvoiceDetails $payment->id, addressUpdatedAt => $invoiceAddress->updated_at->getTimestamp()}">
+      <div class="modal-header">
+        <button type="button" class="close" data-dismiss="modal" aria-label="{_invoices.frontend.invoice_button.close}"><span aria-hidden="true">&times;</span></button>
+        <h4 class="modal-title">{_invoices.frontend.pending_invoice_confirmation.title}</h4>
+      </div>
+      <div class="modal-body">
+        {include '../ElectronicInvoiceSummary/electronic_invoice_summary.latte', payment => $payment, invoiceAddress => $invoiceAddress}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-default" data-dismiss="modal">{_invoices.frontend.invoice_button.close}</button>
+        <button type="submit" class="btn btn-primary">{_invoices.frontend.pending_invoice_confirmation.confirm}</button>
+      </div>
+    </form>
+  </div>
+</div>
+{/foreach}

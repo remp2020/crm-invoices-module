@@ -13,6 +13,7 @@ use Crm\ApplicationModule\Models\Menu\MenuContainerInterface;
 use Crm\ApplicationModule\Models\Menu\MenuItem;
 use Crm\ApplicationModule\Models\User\UserDataRegistrator;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManagerInterface;
+use Crm\InvoicesModule\Commands\IssuePendingElectronicInvoicesCommand;
 use Crm\InvoicesModule\Commands\SendInvoiceCommand;
 use Crm\InvoicesModule\Components\ChangePaymentCountryWarningWidget\ChangePaymentCountryWarningWidget;
 use Crm\InvoicesModule\Components\DownloadReceiptButton\DownloadReceiptButtonFactory;
@@ -25,6 +26,7 @@ use Crm\InvoicesModule\Components\InvoiceDetailsWidget\InvoiceDetailsWidget;
 use Crm\InvoicesModule\Components\InvoiceLabel\InvoiceLabel;
 use Crm\InvoicesModule\Components\PaymentInvoiceDetailWidget\PaymentInvoiceDetailWidget;
 use Crm\InvoicesModule\Components\PaymentSuccessInvoiceWidget\PaymentSuccessInvoiceWidget;
+use Crm\InvoicesModule\Components\PendingInvoiceConfirmationWidget\PendingInvoiceConfirmationWidget;
 use Crm\InvoicesModule\DataProviders\AddressFormDataProvider;
 use Crm\InvoicesModule\DataProviders\ChangePaymentCountryDataProvider;
 use Crm\InvoicesModule\DataProviders\ConfigFormDataProvider;
@@ -40,6 +42,7 @@ use Crm\InvoicesModule\DataProviders\UserFormDataProvider;
 use Crm\InvoicesModule\DataProviders\VatModeDataProvider;
 use Crm\InvoicesModule\Events\AddressChangedHandler;
 use Crm\InvoicesModule\Events\AddressRemovedHandler;
+use Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler;
 use Crm\InvoicesModule\Events\NewAddressHandler;
 use Crm\InvoicesModule\Events\NewInvoiceEvent;
 use Crm\InvoicesModule\Events\PaymentStatusChangeHandler;
@@ -141,6 +144,11 @@ class InvoicesModule extends CrmModule
         );
 
         $widgetManager->registerWidget(
+            'payments.frontend.payments_my.top',
+            PendingInvoiceConfirmationWidget::class,
+        );
+
+        $widgetManager->registerWidget(
             'admin.payments.show.right.top',
             PaymentInvoiceDetailWidget::class,
             200,
@@ -182,6 +190,10 @@ class InvoicesModule extends CrmModule
         );
         $emitter->addListener(
             PreNotificationEvent::class,
+            InvoiceIssueNotificationParamsHandler::class,
+        );
+        $emitter->addListener(
+            PreNotificationEvent::class,
             ReceiptPreNotificationEventHandler::class,
         );
         $emitter->addListener(
@@ -202,6 +214,7 @@ class InvoicesModule extends CrmModule
     public function registerCommands(CommandsContainerInterface $commandsContainer)
     {
         $commandsContainer->registerCommand($this->getInstance(SendInvoiceCommand::class));
+        $commandsContainer->registerCommand($this->getInstance(IssuePendingElectronicInvoicesCommand::class));
     }
 
     public function registerDataProviders(DataProviderManager $dataProviderManager)

@@ -11,9 +11,19 @@ frontend:
         edit: Rechnung bearbeiten
         no_invoice: Keine Rechnung
         invoice_details: Rechnungsdetails
+        pending_confirmation: 'Die Rechnung wird am %issue_at% ausgestellt'
         not_available_anymore: Rechnung nicht mehr verfügbar
         generate: Rechnung erzeugen
         system_error: Systemfehler! Bitte Technik-Support kontaktieren!
+    pending_invoice_confirmation:
+        title: 'Rechnungsdaten'
+        text: 'Die elektronische Rechnung für %company_name% zur Zahlung vom %paid_at% wird am %issue_at% automatisch ausgestellt. Wenn Sie die Richtigkeit Ihrer Rechnungsdaten bestätigen, stellen wir sie sofort aus. Nach der Ausstellung der Rechnung können sie nicht mehr geändert werden.'
+        button: 'Prüfen und jetzt ausstellen'
+        change: 'Rechnungsdaten ändern'
+        confirm: 'Die Angaben sind korrekt, Rechnung ausstellen'
+        success: 'Vielen Dank, die elektronische Rechnung wird in wenigen Minuten ausgestellt.'
+        changed: 'Die Rechnungsdaten haben sich inzwischen geändert, bitte überprüfen Sie sie erneut.'
+
     invoice_details:
         title: Rechnungsdetails
         invoices_link_prefix: Sie finden Ihre Rechnung in
@@ -92,6 +102,9 @@ admin:
         generate: Erzeugen
         scheduled: Stapelverarbeitung wurde geplant, bitte warten.
         from_time: Von
+    issue_electronic_invoice:
+        success: 'Die elektronische Rechnung wurde ausgestellt.'
+        changed: 'Die Zahlung oder die Rechnungsadresse hat sich inzwischen geändert. Überprüfen Sie sie und stellen Sie die Rechnung erneut aus.'
     edit:
         title: Rechnung bearbeiten
         edit_invoice: Käuferadresse bearbeiten
@@ -142,6 +155,18 @@ component:
             marked_not_invoiceable: The payment is marked as not invoiceable.
             missing_invoice_address: The user has no invoice address.
             country_mismatch: The payment country doesn't match the invoice address country.
+        pending_confirmation: 'Wartet auf Bestätigung durch den Kunden, wird am %issue_at% ausgestellt.'
+        issue_now:
+            button: 'Jetzt ausstellen'
+            title: 'Elektronische Rechnung ausstellen'
+    electronic_invoice_summary:
+        warning: 'Eine ausgestellte elektronische Rechnung kann weder geändert noch gelöscht werden. Bitte überprüfen Sie alle Angaben.'
+        item: 'Posten'
+        count: 'Anzahl'
+        vat: 'MwSt.'
+        amount_without_vat: 'Ohne MwSt.'
+        amount: 'Mit MwSt.'
+        total: 'Gesamt'
 form:
     invoice:
         label:
