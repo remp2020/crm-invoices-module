@@ -155,6 +155,49 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $this->assertTrue($status->isIssuedElectronically());
     }
 
+    public static function reissuableAsElectronicDataProvider(): array
+    {
+        return [
+            'PdfInvoiceAddressQualifies' => [
+                'issueMode' => InvoiceIssueModeEnum::Pdf,
+                'companyTaxId' => '2021987654',
+                'expectedReissuable' => true,
+            ],
+            'PdfInvoiceAddressWithoutTaxId' => [
+                'issueMode' => InvoiceIssueModeEnum::Pdf,
+                'companyTaxId' => null,
+                'expectedReissuable' => false,
+            ],
+            'ElectronicInvoice' => [
+                'issueMode' => InvoiceIssueModeEnum::Electronic,
+                'companyTaxId' => '2021987654',
+                'expectedReissuable' => false,
+            ],
+        ];
+    }
+
+    #[DataProvider('reissuableAsElectronicDataProvider')]
+    public function testReissuableAsElectronic(
+        InvoiceIssueModeEnum $issueMode,
+        ?string $companyTaxId,
+        bool $expectedReissuable,
+    ): void {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 month');
+        $user = $this->getUser();
+        $payment = $this->addPayment($user, new DateTime(), new DateTime());
+        $this->addUserAddress('invoice', '87654321', $companyTaxId);
+
+        /** @var InvoiceNumber $invoiceNumber */
+        $invoiceNumber = $this->inject(InvoiceNumber::class);
+        $nextInvoiceNumber = $invoiceNumber->getNextInvoiceNumber($payment);
+        $this->paymentsRepository->update($payment, ['invoice_number_id' => $nextInvoiceNumber->id]);
+        $this->invoicesRepository->add($user, $payment, $issueMode);
+
+        $status = $this->resolver->resolve($this->paymentsRepository->find($payment->id));
+
+        $this->assertSame($expectedReissuable, $status->reissuableAsElectronic);
+    }
+
     public function testInvoiceableButNoAddress(): void
     {
         $user = $this->getUser();

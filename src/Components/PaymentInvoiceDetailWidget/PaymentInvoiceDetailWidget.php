@@ -25,11 +25,8 @@ class PaymentInvoiceDetailWidget extends BaseLazyWidget
         $this->template->payment = $payment;
         $this->template->invoice = $payment->invoice;
         $status = $this->paymentInvoiceStatusResolver->resolve($payment);
-        $this->template->status = $status;
-        $this->template->invoiceAddress = null;
-        if ($status->pendingConfirmationUntil !== null) {
-            $this->template->invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
-        }
+        $this->template->invoiceStatus = $status;
+        $this->template->invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
     }

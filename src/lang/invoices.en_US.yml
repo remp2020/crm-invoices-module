@@ -124,6 +124,7 @@ admin:
     issue_electronic_invoice:
         success: 'Electronic invoice has been issued.'
         changed: 'Payment or invoice address changed in the meantime. Check them and issue the invoice again.'
+        failed: 'Failed to issue electronic invoice. Check the invoice of the payment.'
     edit:
         title: Edit invoice
         edit_invoice: Edit buyer address
@@ -177,6 +178,10 @@ component:
         issue_now:
             button: 'Issue now'
             title: 'Issue electronic invoice'
+        reissue:
+            button: 'Reissue as electronic invoice'
+            title: 'Replace PDF invoice with electronic invoice'
+            warning: 'PDF invoice %number% will be unlinked from the payment and replaced by a new electronic invoice with a new number. No credit note is issued; the buyer may have already booked the PDF invoice.'
     electronic_invoice_summary:
         warning: 'Once issued, the electronic invoice can''t be edited or deleted. Please check all details.'
         item: 'Item'

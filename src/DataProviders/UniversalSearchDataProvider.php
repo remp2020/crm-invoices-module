@@ -23,8 +23,10 @@ class UniversalSearchDataProvider implements UniversalSearchDataProviderInterfac
         $term = $params['term'];
 
         if (strlen($term) >= 3) {
+            // PDF invoice replaced by electronic invoice is not linked to any payment and shouldn't be opened
             $invoice = $this->invoicesRepository->getTable()
                 ->where('invoice_number.number', $term)
+                ->where(':payments.id IS NOT NULL')
                 ->fetch();
             if ($invoice) {
                 $payment = $invoice->related('payments')->fetch();

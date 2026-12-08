@@ -107,6 +107,7 @@ admin:
     issue_electronic_invoice:
         success: 'Die elektronische Rechnung wurde ausgestellt.'
         changed: 'Die Zahlung oder die Rechnungsadresse hat sich inzwischen geändert. Überprüfen Sie sie und stellen Sie die Rechnung erneut aus.'
+        failed: 'Die elektronische Rechnung konnte nicht ausgestellt werden. Überprüfen Sie die Rechnung der Zahlung.'
     edit:
         title: Rechnung bearbeiten
         edit_invoice: Käuferadresse bearbeiten
@@ -161,6 +162,10 @@ component:
         issue_now:
             button: 'Jetzt ausstellen'
             title: 'Elektronische Rechnung ausstellen'
+        reissue:
+            button: 'Als elektronische Rechnung neu ausstellen'
+            title: 'PDF-Rechnung durch elektronische Rechnung ersetzen'
+            warning: 'Die PDF-Rechnung %number% wird von der Zahlung getrennt und durch eine neue elektronische Rechnung mit neuer Nummer ersetzt. Es wird keine Gutschrift ausgestellt; der Käufer hat die PDF-Rechnung möglicherweise bereits verbucht.'
     electronic_invoice_summary:
         warning: 'Eine ausgestellte elektronische Rechnung kann weder geändert noch gelöscht werden. Bitte überprüfen Sie alle Angaben.'
         item: 'Posten'

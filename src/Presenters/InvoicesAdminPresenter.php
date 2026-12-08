@@ -18,12 +18,14 @@ use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
+use Nette\Application\Attributes\Requires;
 use Nette\Application\BadRequestException;
 use Nette\Application\Responses\CallbackResponse;
 use Nette\Application\Responses\TextResponse;
 use Nette\Utils\DateTime;
 use Tomaj\Form\Renderer\BootstrapInlineRenderer;
 use Tomaj\Hermes\Emitter;
+use Tracy\Debugger;
 
 class InvoicesAdminPresenter extends AdminPresenter
 {
@@ -81,11 +83,13 @@ class InvoicesAdminPresenter extends AdminPresenter
     }
 
     /**
-     * Issues electronic invoice waiting for the confirmation of invoice details. Admin confirms them on behalf of the
-     * buyer.
+     * Issues electronic invoice waiting for the confirmation of invoice details (admin confirms them on behalf of the
+     * buyer), or replaces an issued PDF invoice with an electronic one when the buyer's invoice details qualify for it.
+     * The replaced PDF invoice stays orphaned (unlinked from the payment).
      *
      * @admin-access-level write
      */
+    #[Requires(methods: 'POST', sameOrigin: true)]
     public function actionIssueElectronicInvoice($id, int $addressUpdatedAt)
     {
         $payment = $this->paymentsRepository->find($id);
@@ -96,13 +100,43 @@ class InvoicesAdminPresenter extends AdminPresenter
         // admin confirmed the invoice details shown in the modal, they must not have changed since
         $status = $this->paymentInvoiceStatusResolver->resolve($payment);
         $invoiceAddress = $this->addressesRepository->address($payment->user, 'invoice');
-        if ($status->pendingConfirmationUntil === null || $invoiceAddress->updated_at->getTimestamp() !== $addressUpdatedAt) {
+        if (!$status->isElectronicIssuableByAdmin() || $invoiceAddress->updated_at->getTimestamp() !== $addressUpdatedAt) {
             $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.changed'), 'error');
             $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
         }
 
         $this->invoiceDetailsConfirmation->confirmPayment($payment);
-        $this->invoiceGenerator->createInvoice($payment->user, $payment);
+
+        if ($status->reissuableAsElectronic) {
+            $pdfInvoiceId = $payment->invoice_id;
+            $pdfInvoiceNumberId = $payment->invoice_number_id;
+
+            $unlinked = $this->paymentsRepository->getTable()
+                ->where(['id' => $payment->id, 'invoice_id' => $pdfInvoiceId])
+                ->update(['invoice_id' => null]);
+            if ($unlinked === 0) {
+                $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.changed'), 'error');
+                $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
+            }
+
+            try {
+                $this->invoiceGenerator->createInvoice($payment->user, $payment);
+            } catch (\Throwable $e) {
+                // manual rollback, it conflicts with invoice number assignmed mutex used in createInvoice()
+                $payment = $this->paymentsRepository->find($payment->id);
+                if ($payment->invoice_id === null) {
+                    $this->paymentsRepository->update($payment, [
+                        'invoice_id' => $pdfInvoiceId,
+                        'invoice_number_id' => $pdfInvoiceNumberId,
+                    ]);
+                }
+                Debugger::log($e, Debugger::EXCEPTION);
+                $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.failed'), 'error');
+                $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
+            }
+        } else {
+            $this->invoiceGenerator->createInvoice($payment->user, $payment);
+        }
 
         $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.success'));
         $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);

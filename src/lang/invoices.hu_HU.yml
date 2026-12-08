@@ -117,6 +117,7 @@ admin:
     issue_electronic_invoice:
         success: 'Az elektronikus számla kiállításra került.'
         changed: 'A fizetés vagy a számlázási cím időközben megváltozott. Ellenőrizze őket, és állítsa ki újra a számlát.'
+        failed: 'Az elektronikus számla kiállítása nem sikerült. Ellenőrizze a fizetés számláját.'
     edit:
         title: Számla szerkesztése
         edit_invoice: Előfizető címének szerkesztése
@@ -168,6 +169,10 @@ component:
         issue_now:
             button: 'Kiállítás most'
             title: 'Elektronikus számla kiállítása'
+        reissue:
+            button: 'Újrakiállítás elektronikus számlaként'
+            title: 'PDF számla cseréje elektronikus számlára'
+            warning: 'A(z) %number% PDF számla leválik a fizetésről, és egy új, új számú elektronikus számla váltja fel. Jóváírás nem kerül kiállításra; a vevő már könyvelhette a PDF számlát.'
     electronic_invoice_summary:
         warning: 'A kiállított elektronikus számla nem módosítható és nem törölhető. Kérjük, ellenőrizze az összes adatot.'
         item: 'Tétel'

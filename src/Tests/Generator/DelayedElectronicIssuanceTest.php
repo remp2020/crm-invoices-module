@@ -199,6 +199,24 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
     }
 
+    public function testPdfInvoiceReplacedByElectronicInvoice(): void
+    {
+        $address = $this->addInvoiceAddress(taxId: null);
+        $payment = $this->addPayment(new DateTime('-1 hour'));
+        $pdfInvoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $this->addressesRepository->update($address, ['company_tax_id' => '2012345678']);
+
+        $this->invoiceDetailsConfirmation->confirmPayment($payment);
+        $this->paymentsRepository->getTable()->where('id', $payment->id)->update(['invoice_id' => null]);
+        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+
+        $this->assertEquals(InvoiceIssueModeEnum::Pdf->value, $pdfInvoice->issue_mode);
+        $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
+        $this->assertNotEquals($pdfInvoice->invoice_number_id, $invoice->invoice_number_id);
+        $this->assertEquals($pdfInvoice->invoice_number_id, $this->getRepository(InvoicesRepository::class)->find($pdfInvoice->id)->invoice_number_id);
+        $this->assertEquals($invoice->id, $this->paymentsRepository->find($payment->id)->invoice_id);
+    }
+
     public static function recurrentChargeDataProvider(): array
     {
         return [

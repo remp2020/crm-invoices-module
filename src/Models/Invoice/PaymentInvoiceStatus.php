@@ -23,6 +23,8 @@ final class PaymentInvoiceStatus
         public readonly ?string $blockedReasonKey,
         /** Electronic invoice waits for the confirmation of invoice details, at most until this time. */
         public readonly ?DateTime $pendingConfirmationUntil = null,
+        /** PDF invoice exists, but the current invoice details qualify for an electronic invoice replacing it. */
+        public readonly bool $reissuableAsElectronic = false,
     ) {
     }
 
@@ -70,5 +72,14 @@ final class PaymentInvoiceStatus
             && $this->invoiceable
             && $this->hasInvoiceAddress
             && $this->pendingConfirmationUntil === null;
+    }
+
+    /**
+     * Admin can issue an electronic invoice right away: one waiting for the confirmation of invoice details, or one
+     * replacing the issued PDF invoice.
+     */
+    public function isElectronicIssuableByAdmin(): bool
+    {
+        return $this->pendingConfirmationUntil !== null || $this->reissuableAsElectronic;
     }
 }

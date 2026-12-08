@@ -123,6 +123,7 @@ admin:
     issue_electronic_invoice:
         success: 'Elektronická faktura byla vystavena.'
         changed: 'Údaje platby nebo fakturační adresa se mezitím změnily. Zkontrolujte je a vystavte fakturu znovu.'
+        failed: 'Elektronickou fakturu se nepodařilo vystavit. Zkontrolujte fakturu platby.'
     edit:
         title: Úprava faktury
         edit_invoice: Upravit adresu odběratele
@@ -176,6 +177,10 @@ component:
         issue_now:
             button: 'Vystavit hned'
             title: 'Vystavit elektronickou fakturu'
+        reissue:
+            button: 'Vystavit jako elektronickou fakturu'
+            title: 'Nahradit PDF fakturu elektronickou'
+            warning: 'PDF faktura %number% se odpojí od platby a nahradí ji nová elektronická faktura s novým číslem. Dobropis se nevystaví; odběratel už mohl PDF fakturu zaúčtovat.'
     electronic_invoice_summary:
         warning: 'Elektronickou fakturu po vystavení nelze upravit ani smazat. Zkontrolujte prosím všechny údaje.'
         item: 'Položka'

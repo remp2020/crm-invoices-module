@@ -61,6 +61,11 @@ class PaymentInvoiceStatusResolver
             hasInvoiceAddress: $invoiceAddress !== null,
             blockedReasonKey: $this->resolveBlockedReasonKey($payment, $invoiceAddress),
             pendingConfirmationUntil: $pendingConfirmationUntil,
+            reissuableAsElectronic: $issueMode === InvoiceIssueModeEnum::Pdf
+                && $invoiceExists
+                && $invoiceable
+                && $invoiceAddress !== null
+                && $this->electronicInvoicingPolicy->appliesToAddress($invoiceAddress, $payment->paid_at),
         );
     }
 
