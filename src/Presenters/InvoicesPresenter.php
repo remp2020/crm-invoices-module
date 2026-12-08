@@ -120,7 +120,7 @@ class InvoicesPresenter extends FrontendPresenter
         return [$user, $payment];
     }
 
-    public function renderInvoiceDetails()
+    public function actionInvoiceDetails()
     {
         $this->onlyLoggedIn();
     }
