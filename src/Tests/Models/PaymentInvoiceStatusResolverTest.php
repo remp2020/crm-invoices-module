@@ -242,38 +242,18 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $this->assertSame('invoices.component.payment_invoice_detail_widget.reason.not_paid', $status->blockedReasonKey);
     }
 
-    public function testUserInvoicingDisabled(): void
+    public function testIgnoresDeprecatedUserInvoicingFlags(): void
     {
         $user = $this->getUser();
         $payment = $this->addPayment($user, new DateTime(), new DateTime());
         $this->addUserAddress('invoice');
-        $this->usersRepository->update($user, ['invoice' => false]);
+        $this->usersRepository->update($user, ['invoice' => false, 'disable_auto_invoice' => true]);
         $payment = $this->paymentsRepository->find($payment->id);
 
         $status = $this->resolver->resolve($payment);
 
-        $this->assertFalse($status->isGeneratable());
-        $this->assertSame(
-            'invoices.component.payment_invoice_detail_widget.reason.user_invoicing_disabled',
-            $status->blockedReasonKey,
-        );
-    }
-
-    public function testAutoInvoiceDisabled(): void
-    {
-        $user = $this->getUser();
-        $payment = $this->addPayment($user, new DateTime(), new DateTime());
-        $this->addUserAddress('invoice');
-        $this->usersRepository->update($user, ['disable_auto_invoice' => true]);
-        $payment = $this->paymentsRepository->find($payment->id);
-
-        $status = $this->resolver->resolve($payment);
-
-        $this->assertFalse($status->isGeneratable());
-        $this->assertSame(
-            'invoices.component.payment_invoice_detail_widget.reason.auto_invoice_disabled',
-            $status->blockedReasonKey,
-        );
+        $this->assertTrue($status->isGeneratable());
+        $this->assertNull($status->blockedReasonKey);
     }
 
     public function testMarkedNotInvoiceable(): void
@@ -332,10 +312,6 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         $userManager = $this->inject(UserManager::class);
 
         $user = $userManager->addNewUser('example@example.com', false, 'unknown', null, false);
-        $this->usersRepository->update($user, [
-            'invoice' => true,
-            'disable_auto_invoice' => false,
-        ]);
         return $this->user = $user;
     }
 

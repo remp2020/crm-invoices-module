@@ -137,7 +137,7 @@ class InvoiceGenerator
                 return $payment->invoice;
             }
 
-            $paymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, false, true);
+            $paymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, checkUserAddress: true);
 
             $issueMode = InvoiceIssueModeEnum::Pdf;
             if ($paymentInvoiceable) {

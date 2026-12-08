@@ -21,7 +21,10 @@ class InvoiceLabel extends BaseLazyWidget
 
     public function render($user)
     {
-        if (!$user->invoice) {
+        $invoiceAddresses = $user->related('addresses')
+            ->where('type', 'invoice')
+            ->where('deleted_at IS NULL');
+        if ($invoiceAddresses->count('*') === 0) {
             return;
         }
 

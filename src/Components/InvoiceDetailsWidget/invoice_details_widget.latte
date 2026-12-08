@@ -14,6 +14,12 @@
     <div class="row">
       <div class="col-md-12">
         {control changeInvoiceDetailsForm}
+
+        {if $hasInvoiceAddress}
+          <form n:name="removeInvoiceDetailsForm" onsubmit="return confirm({_invoices.frontend.change_invoice_details.remove.confirm})">
+            {input remove, class => 'btn btn-link'}
+          </form>
+        {/if}
       </div>
     </div>
   </div>

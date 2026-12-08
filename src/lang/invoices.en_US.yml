@@ -33,12 +33,15 @@ frontend:
         title: Invoice details
         invoices_link_prefix: You can find your invoices in
         invoices_link: Payments
-        invoices_link_suffix: Please enter your invoice address.
+        invoices_link_suffix: "Fill in your invoice details to get an invoice for your payments."
 
     change_invoice_details:
         submit: Save
-        invoice: I want invoice
-        invoice_address_not_removed: "Invoicing was disabled, but the invoice address could not be removed."
+        remove:
+            submit: "Remove invoice details"
+            confirm: "Do you really want to remove your invoice details? Payments without an issued invoice won't get one. Invoices already issued stay unchanged."
+            success: "Your invoice details were removed."
+            error: "Your invoice details could not be removed. Please contact support."
         company_name:
             label: Company name
             placeholder: name of the company on the invoice
@@ -79,9 +82,7 @@ frontend:
             required: Country is required
             foreign_country: "For delivery to foreign countries please contact us through %contactEmail%"
         success: Your address was successfuly changed.
-        success_invoice_disabled: Invoicing was disabled.
-        warning: "You can generate an invoice only within 14 days of payment. You can generate invoices <a href='%link%' style='text-decoration: underline;'>here</a>.
-                  <br>Existing invoices remain unchanged. If you need to modify an already generated invoice, please contact support at <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
+        warning: "Existing invoices remain unchanged. If you need to modify an already generated invoice, please contact support at <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
     download_receipt:
         header: Receipt
         download: Download receipt
@@ -102,10 +103,6 @@ frontend:
 admin:
     menu:
         export: Invoice export
-    user_form:
-        invoices: Invoices
-        invoice: Enable invoicing
-        disable_autoinvoice: Disable automatic generation of invoices
     default:
         export: Invoice export
         filelist: Generated files
@@ -169,8 +166,6 @@ component:
         reason:
             not_paid: The payment is not paid.
             missing_paid_at: The payment is missing a paid date.
-            user_invoicing_disabled: The user has invoicing disabled.
-            auto_invoice_disabled: The user has automatic invoice generation disabled.
             marked_not_invoiceable: The payment is marked as not invoiceable.
             missing_invoice_address: The user has no invoice address.
             country_mismatch: The payment country doesn't match the invoice address country.

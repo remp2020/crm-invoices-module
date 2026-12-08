@@ -67,9 +67,6 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
     public function testSuccess()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -80,48 +77,24 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
         $this->assertTrue($isPaymentInvoiceable);
     }
 
-    public function testUserDisabledInvoicing()
+    public function testIgnoresDeprecatedUserInvoicingFlags()
     {
         $user = $this->getUser();
+        $this->usersRepository->update($user, ['invoice' => false, 'disable_auto_invoice' => true]);
+
         $payment = $this->addPayment(
             $user,
             new DateTime(),
             new DateTime(),
         );
 
-        // user doesn't want invoices
-        $this->usersRepository->update($user, ['invoice' => false]);
-
-        $isPaymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, $ignoreUserInvoice = false);
-        $this->assertFalse($isPaymentInvoiceable);
-
-        // force create invoice ignoring user's setting
-        $isPaymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, $ignoreUserInvoice = true);
+        $isPaymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment);
         $this->assertTrue($isPaymentInvoiceable);
-    }
-
-    public function testAdminDisabledUsersInvoicing()
-    {
-        $user = $this->getUser();
-        $payment = $this->addPayment(
-            $user,
-            new DateTime(),
-            new DateTime(),
-        );
-
-        // admin disabled invoicing for user
-        $this->usersRepository->update($user, ['disable_auto_invoice' => true]);
-
-        $isPaymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, $ignoreUserInvoice = false);
-        $this->assertFalse($isPaymentInvoiceable);
     }
 
     public function testPaymentNotPaid()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -139,9 +112,6 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
     public function testPaymentPaidWithoutPaidAtDate()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -160,9 +130,6 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
     public function testPaymentWithMetaSetToNotInvoiceable()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -195,9 +162,6 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
     public function testAddressCheckSuccess()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -212,9 +176,6 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
     public function testAddressCheckMissingAddress()
     {
         $user = $this->getUser();
-        $this->usersRepository->update($user, ['invoice' => true]);
-        $this->usersRepository->update($user, ['disable_auto_invoice' => false]);
-
         $payment = $this->addPayment(
             $user,
             new DateTime(),
@@ -256,14 +217,7 @@ class IsPaymentInvoiceableTest extends DatabaseTestCase
         /** @var UserManager $userManager */
         $userManager = $this->inject(UserManager::class);
 
-        /** @var UsersRepository $usersRepository */
-        $usersRepository = $this->inject(UsersRepository::class);
-
         $user = $userManager->addNewUser('example@example.com', false, 'unknown', null, false);
-        $usersRepository->update($user, [
-            'invoice' => true,
-            'disable_auto_invoice' => false,
-        ]);
         return $this->user = $user;
     }
 

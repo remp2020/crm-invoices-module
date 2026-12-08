@@ -119,12 +119,6 @@ class PaymentInvoiceStatusResolver
         if (!$this->invoicesRepository->paymentInInvoiceablePeriod($payment, new DateTime())) {
             return 'invoices.frontend.invoice_button.not_available_anymore';
         }
-        if (!$payment->user->invoice) {
-            return 'invoices.component.payment_invoice_detail_widget.reason.user_invoicing_disabled';
-        }
-        if ($payment->user->disable_auto_invoice) {
-            return 'invoices.component.payment_invoice_detail_widget.reason.auto_invoice_disabled';
-        }
 
         $notInvoiceable = $payment->related('payment_meta')
             ->where('key', 'invoiceable')

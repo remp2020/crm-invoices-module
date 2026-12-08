@@ -28,11 +28,14 @@ frontend:
         title: Rechnungsdetails
         invoices_link_prefix: Sie finden Ihre Rechnung in
         invoices_link: Zahlungen
-        invoices_link_suffix: Bitte geben Sie Ihre Rechnungsadresse an.
+        invoices_link_suffix: "Füllen Sie Ihre Rechnungsdaten aus, wenn Sie für Ihre Zahlungen eine Rechnung erhalten möchten."
     change_invoice_details:
         submit: Speichern
-        invoice: Ich benötige eine Rechnung
-        invoice_address_not_removed: "Die Rechnungsstellung wurde deaktiviert, aber die Rechnungsadresse konnte nicht entfernt werden."
+        remove:
+            submit: "Rechnungsdaten entfernen"
+            confirm: "Möchten Sie Ihre Rechnungsdaten wirklich entfernen? Für Zahlungen ohne ausgestellte Rechnung wird keine Rechnung mehr ausgestellt. Bereits ausgestellte Rechnungen bleiben unverändert."
+            success: "Ihre Rechnungsdaten wurden entfernt."
+            error: "Ihre Rechnungsdaten konnten nicht entfernt werden. Bitte kontaktieren Sie den Support."
         street:
             required: Straße ist erforderlich
             placeholder: Straße ausfüllen
@@ -69,8 +72,7 @@ frontend:
             placeholder: z.B. DE012345678
             required: Umsatzsteuer-ID ist erforderlich
         success: Ihre Adresse wurde erfolgreich geändert.
-        success_invoice_disabled: Die Rechnungsstellung wurde deaktiviert.
-        warning: "Sie können eine Rechnung nur innerhalb von 14 Tagen nach Zahlung erzeugen. Klicken Sie <a href='%link%' style='text-decoration: underline;'>hier</a>, um eine Rechnung zu erzeugen."
+        warning: "Bestehende Rechnungen wurden nicht geändert. Wenn Sie eine bereits erstellte Rechnung ändern müssen, kontaktieren Sie bitte den Support unter <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
         country_id:
             label: Land
             required: Land ist erforderlich
@@ -119,10 +121,6 @@ admin:
     scenarios:
         has_invoice:
             label: Rechnung für die Zahlung wurde erzeugt
-    user_form:
-        invoice: Rechnungslegung aktivieren
-        invoices: Rechnungen
-        disable_autoinvoice: Automatische Rechnungserzeugung deaktivieren
     menu:
         export: Rechnungsexport
     subscription_transfer:
@@ -153,8 +151,6 @@ component:
         reason:
             not_paid: The payment is not paid.
             missing_paid_at: The payment is missing a paid date.
-            user_invoicing_disabled: The user has invoicing disabled.
-            auto_invoice_disabled: The user has automatic invoice generation disabled.
             marked_not_invoiceable: The payment is marked as not invoiceable.
             missing_invoice_address: The user has no invoice address.
             country_mismatch: The payment country doesn't match the invoice address country.

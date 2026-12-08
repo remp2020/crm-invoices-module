@@ -145,20 +145,12 @@ class InvoicesRepository extends Repository
 
     /**
      * Returns true if invoice can be generated.
+     *
+     * @param bool $ignoreUserInvoice Deprecated and ignored, users no longer have invoicing setting.
      */
     final public function isPaymentInvoiceable(ActiveRow $payment, bool $ignoreUserInvoice = false, bool $checkUserAddress = false): bool
     {
         if (!$this->isInvoiceNumberGeneratable($payment)) {
-            return false;
-        }
-
-        // user setting
-        if (!$ignoreUserInvoice && !$payment->user->invoice) {
-            return false;
-        }
-
-        // admin setting
-        if ($payment->user->disable_auto_invoice) {
             return false;
         }
 

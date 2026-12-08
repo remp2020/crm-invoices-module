@@ -7,7 +7,12 @@ use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
 use Crm\ApplicationModule\Models\Widget\PublicWidget;
+use Crm\ApplicationModule\UI\Form;
 use Crm\InvoicesModule\Forms\ChangeInvoiceDetailsFormFactory;
+use Crm\UsersModule\Repositories\AddressesRepository;
+use Crm\UsersModule\Repositories\CantDeleteAddressException;
+use Crm\UsersModule\Repositories\UsersRepository;
+use Nette\Database\Table\ActiveRow;
 use Nette\Localization\Translator;
 
 #[PublicWidget]
@@ -20,6 +25,8 @@ class InvoiceDetailsWidget extends BaseLazyWidget
         private readonly Translator $translator,
         private readonly ChangeInvoiceDetailsFormFactory $changeInvoiceDetailsFormFactory,
         private readonly ApplicationConfig $applicationConfig,
+        private readonly UsersRepository $usersRepository,
+        private readonly AddressesRepository $addressesRepository,
     ) {
         parent::__construct($lazyWidgetManager);
     }
@@ -31,6 +38,7 @@ class InvoiceDetailsWidget extends BaseLazyWidget
 
     public function render()
     {
+        $this->template->hasInvoiceAddress = $this->findInvoiceAddress() !== null;
         $this->template->setFile(__DIR__ . '/' . $this->templateName);
         $this->template->render();
     }
@@ -39,18 +47,10 @@ class InvoiceDetailsWidget extends BaseLazyWidget
     {
         $form = $this->changeInvoiceDetailsFormFactory->create($this->getPresenter()->user);
 
-        $this->changeInvoiceDetailsFormFactory->onSuccess = function ($form, $user) {
-            if (!$user->invoice) {
-                $this->getPresenter()->flashMessage($this->translator->translate('invoices.frontend.change_invoice_details.success_invoice_disabled'));
-                $this->getPresenter()->redirect('this');
-            }
-
+        $this->changeInvoiceDetailsFormFactory->onSuccess = function () {
             $message = $this->translator->translate(
                 'invoices.frontend.change_invoice_details.warning',
-                [
-                    'link' => $this->getPresenter()->link(':Payments:Payments:my'),
-                    'contactEmail' => $this->applicationConfig->get('contact_email'),
-                ],
+                ['contactEmail' => $this->applicationConfig->get('contact_email')],
             );
 
             $this->getPresenter()->flashMessage($this->translator->translate('invoices.frontend.change_invoice_details.success'));
@@ -58,5 +58,33 @@ class InvoiceDetailsWidget extends BaseLazyWidget
             $this->getPresenter()->redirect('this');
         };
         return $form;
+    }
+
+    public function createComponentRemoveInvoiceDetailsForm(): Form
+    {
+        $form = new Form();
+        $form->setTranslator($this->translator);
+        $form->addProtection();
+        $form->addSubmit('remove', 'invoices.frontend.change_invoice_details.remove.submit');
+
+        $form->onSuccess[] = function () {
+            $invoiceAddress = $this->findInvoiceAddress();
+            try {
+                if ($invoiceAddress !== null) {
+                    $this->addressesRepository->softDelete($invoiceAddress);
+                }
+                $this->getPresenter()->flashMessage($this->translator->translate('invoices.frontend.change_invoice_details.remove.success'));
+            } catch (CantDeleteAddressException $e) {
+                $this->getPresenter()->flashMessage($this->translator->translate('invoices.frontend.change_invoice_details.remove.error'), 'error');
+            }
+            $this->getPresenter()->redirect('this');
+        };
+        return $form;
+    }
+
+    private function findInvoiceAddress(): ?ActiveRow
+    {
+        $user = $this->usersRepository->find($this->getPresenter()->getUser()->getId());
+        return $this->addressesRepository->address($user, 'invoice');
     }
 }

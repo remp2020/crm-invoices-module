@@ -30,8 +30,6 @@ class AddressChangedHandlerTest extends DatabaseTestCase
 
     private Dispatcher $dispatcher;
 
-    private UsersRepository $usersRepository;
-
     private ?ActiveRow $paymentGateway = null;
     private ?ActiveRow $user = null;
 
@@ -62,17 +60,11 @@ class AddressChangedHandlerTest extends DatabaseTestCase
         // register own dispatcher because dispatcher initialized by Nette's DI keeps all registered handlers (no way to remove them)
         $this->dispatcher = new Dispatcher($this->inject(DriverInterface::class));
         $this->addressChangedHandler = $this->inject(AddressChangedHandler::class);
-
-        $this->usersRepository = $this->getRepository(UsersRepository::class);
     }
 
     public function testSuccessUser()
     {
         $user = $this->getUser();
-        // set user's invoicing flags to not invoicing
-        $this->usersRepository->update($user, ['invoice' => false, 'disable_auto_invoice' => true]);
-        $this->assertEquals(0, $user->invoice);
-        $this->assertEquals(1, $user->disable_auto_invoice);
 
         $payment = $this->addPayment($user, new DateTime(), new DateTime());
         $address = $this->addUserAddress('invoice');
@@ -111,72 +103,11 @@ class AddressChangedHandlerTest extends DatabaseTestCase
         // handle league & hermes events
         $this->addressChangedHandler->handle($event);
         $this->dispatcher->handle();
-
-        // no change to user's invoicing settings
-        $user = $this->usersRepository->find($user->id);
-        $this->assertEquals(0, $user->invoice);
-        $this->assertEquals(1, $user->disable_auto_invoice);
-    }
-
-
-    public function testSuccessAdmin()
-    {
-        $user = $this->getUser();
-        // set user's invoicing flags to not invoicing
-        $this->usersRepository->update($user, ['invoice' => false, 'disable_auto_invoice' => true]);
-        $this->assertEquals(0, $user->invoice);
-        $this->assertEquals(1, $user->disable_auto_invoice);
-
-        $payment = $this->addPayment($user, new DateTime(), new DateTime());
-        $address = $this->addUserAddress('invoice');
-
-        $event = new AddressChangedEvent($address, true);
-
-        // set observer (mocked handler) to observe hermes handler
-        // whole GenerateInvoiceHandler is tested by separate class GenerateInvoiceHandlerTest
-        $generateInvoiceHandlerObserver = $this->createMock(GenerateInvoiceHandler::class);
-        // handler should be received only once and should contain correct payment id
-        $generateInvoiceHandlerObserver->expects($this->once())
-            ->method('handle')
-            ->with(
-                $this->callback(function (MessageInterface $hermesMessage) use ($payment) {
-                    if ($hermesMessage->getType() !== 'generate_invoice') {
-                        return false;
-                    }
-                    $payload = $hermesMessage->getPayload();
-                    if (!isset($payload['payment_id'])) {
-                        return false;
-                    }
-
-                    if ($payload['payment_id'] !== $payment->id) {
-                        return false;
-                    }
-                    return true;
-                }),
-            );
-
-        // register observer as hermes handler
-        $this->dispatcher->registerHandler(
-            'generate_invoice',
-            $generateInvoiceHandlerObserver,
-        );
-
-        // handle league & hermes events
-        $this->addressChangedHandler->handle($event);
-        $this->dispatcher->handle();
-
-        // changed to enabled invoicing
-        $user = $this->usersRepository->find($user->id);
-        $this->assertEquals(1, $user->invoice);
-        $this->assertEquals(0, $user->disable_auto_invoice);
     }
 
     public function testIncorrectTypeAddress()
     {
         $user = $this->getUser();
-        // set user's invoice flag to false
-        $this->usersRepository->update($user, ['invoice' => false]);
-        $this->assertEquals(0, $user->invoice);
 
         // add address that is not an invoice address type
         /** @var AddressTypesRepository $addressTypesRepository */
@@ -202,20 +133,12 @@ class AddressChangedHandlerTest extends DatabaseTestCase
         // handle league & hermes events
         $this->addressChangedHandler->handle($event);
         $this->dispatcher->handle();
-        // refresh user; event handler made changes
-        $user = $this->usersRepository->find($user->id);
-        // invoice flag not changed; incorrect address stopped processing
-        $this->assertEquals(0, $user->invoice);
 
         // ADMIN
         $event = new AddressChangedEvent($address, true);
         // handle league & hermes events
         $this->addressChangedHandler->handle($event);
         $this->dispatcher->handle();
-        // refresh user; event handler made changes
-        $user = $this->usersRepository->find($user->id);
-        // invoice flag not changed; incorrect address stopped processing
-        $this->assertEquals(0, $user->invoice);
     }
 
     public function testIncorrectEventType()
@@ -245,10 +168,6 @@ class AddressChangedHandlerTest extends DatabaseTestCase
         $userManager = $this->inject(UserManager::class);
 
         $user = $userManager->addNewUser('example@example.com', false, 'unknown', null, false);
-        $this->usersRepository->update($user, [
-            'invoice' => true,
-            'disable_auto_invoice' => false,
-        ]);
         return $this->user = $user;
     }
 

@@ -33,11 +33,14 @@ frontend:
         title: Fakturační údaje
         invoices_link_prefix: Své vystavené faktury naleznete v části
         invoices_link: Moje platby
-        invoices_link_suffix: Na tomto místě prosím uložte vaše fakturační údaje.
+        invoices_link_suffix: "Pokud chcete k platbám fakturu, vyplňte fakturační údaje."
     change_invoice_details:
         submit: Uložit
-        invoice: Chci fakturu
-        invoice_address_not_removed: "Fakturace byla vypnuta, ale fakturační adresu se nepodařilo odstranit."
+        remove:
+            submit: "Odstranit fakturační údaje"
+            confirm: "Opravdu chcete odstranit fakturační údaje? K platbám, které ještě nemají vystavenou fakturu, ji už nevystavíme. Již vystavené faktury se nezmění."
+            success: "Fakturační údaje byly odstraněny."
+            error: "Fakturační údaje se nepodařilo odstranit. Kontaktujte prosím podporu."
         company_name:
             label: Název firmy
             placeholder: název firmy na faktuře
@@ -78,9 +81,7 @@ frontend:
             required: Země musí být vyplněna
             foreign_country: "Pro informace o doručení do zahraničí nás prosím kontaktujte na %contactEmail%"
         success: Vaše adresa byla úspěšně změněna.
-        success_invoice_disabled: Fakturace byla vypnuta.
-        warning: "Fakturu si můžete vygenerovat pouze do 14 dní od zaplacení. Pro vygenerování faktur <a href='%link%' style='text-decoration: underline;'>klikněte sem</a>.
-                  <br>Stávající faktury nebyly změněny. Pokud potřebujete změnit již vygenerovanou fakturu, kontaktujte podporu na <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
+        warning: "Stávající faktury nebyly změněny. Pokud potřebujete změnit již vygenerovanou fakturu, kontaktujte podporu na <a href='mailto:%contactEmail%' style='text-decoration: underline;'>%contactEmail%</a>."
     download_receipt:
         header: Potvrzení
         download: Stáhnout potvrzení
@@ -101,10 +102,6 @@ frontend:
 admin:
     menu:
         export: Export faktur
-    user_form:
-        invoices: Faktury
-        invoice: Povolit fakturaci
-        disable_autoinvoice: Zakázat automatické vytváření faktur
     default:
         export: Export faktur
         filelist: Vygenerované soubory
@@ -168,8 +165,6 @@ component:
         reason:
             not_paid: Platba není uhrazena.
             missing_paid_at: Platbě chybí datum úhrady.
-            user_invoicing_disabled: Uživatel má vypnuté fakturování.
-            auto_invoice_disabled: Uživatel má vypnuté automatické generování faktur.
             marked_not_invoiceable: Platba je označena jako nefakturovatelná.
             missing_invoice_address: Uživatel nemá vyplněnou fakturační adresu.
             country_mismatch: Země platby se neshoduje se zemí fakturační adresy.

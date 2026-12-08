@@ -38,10 +38,8 @@ use Crm\InvoicesModule\DataProviders\RecurrentPaymentPaymentItemContainerDataPro
 use Crm\InvoicesModule\DataProviders\SalesFunnelTwigVariablesDataProvider;
 use Crm\InvoicesModule\DataProviders\SubscriptionTransferFormDataProvider;
 use Crm\InvoicesModule\DataProviders\UniversalSearchDataProvider;
-use Crm\InvoicesModule\DataProviders\UserFormDataProvider;
 use Crm\InvoicesModule\DataProviders\VatModeDataProvider;
 use Crm\InvoicesModule\Events\AddressChangedHandler;
-use Crm\InvoicesModule\Events\AddressRemovedHandler;
 use Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler;
 use Crm\InvoicesModule\Events\NewAddressHandler;
 use Crm\InvoicesModule\Events\NewInvoiceEvent;
@@ -58,7 +56,6 @@ use Crm\PaymentsModule\DataProviders\OneStopShopCountryResolutionDataProviderInt
 use Crm\PaymentsModule\DataProviders\VatModeDataProviderInterface;
 use Crm\PaymentsModule\Events\PaymentChangeStatusEvent;
 use Crm\UsersModule\Events\AddressChangedEvent;
-use Crm\UsersModule\Events\AddressRemovedEvent;
 use Crm\UsersModule\Events\NewAddressEvent;
 use Crm\UsersModule\Events\PreNotificationEvent;
 use Tomaj\Hermes\Dispatcher;
@@ -181,10 +178,6 @@ class InvoicesModule extends CrmModule
             AddressChangedHandler::class,
         );
         $emitter->addListener(
-            AddressRemovedEvent::class,
-            AddressRemovedHandler::class,
-        );
-        $emitter->addListener(
             PreNotificationEvent::class,
             PreNotificationEventHandler::class,
         );
@@ -224,11 +217,6 @@ class InvoicesModule extends CrmModule
             $this->getInstance(RecurrentPaymentPaymentItemContainerDataProvider::class),
             200,
         );
-        $dataProviderManager->registerDataProvider(
-            'users.dataprovider.user_form',
-            $this->getInstance(UserFormDataProvider::class),
-        );
-
         $dataProviderManager->registerDataProvider(
             'admin.dataprovider.config_form',
             $this->getInstance(ConfigFormDataProvider::class),

@@ -38,7 +38,6 @@ services:
 	- Crm\InvoicesModule\Components\PaymentInvoiceDetailWidget\PaymentInvoiceDetailWidget
 	- Crm\InvoicesModule\Components\PaymentSuccessInvoiceWidget\PaymentSuccessInvoiceWidget
 
-	- Crm\InvoicesModule\DataProviders\UserFormDataProvider
 	- Crm\InvoicesModule\DataProviders\ConfigFormDataProvider
 	- Crm\InvoicesModule\DataProviders\UniversalSearchDataProvider
 	- Crm\InvoicesModule\DataProviders\AddressFormDataProvider
@@ -53,7 +52,6 @@ services:
 	- Crm\InvoicesModule\DataProviders\PaymentsAdminFilterFormDataProvider
 
 	- Crm\InvoicesModule\Events\AddressChangedHandler
-	- Crm\InvoicesModule\Events\AddressRemovedHandler
 	- Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler
 	- Crm\InvoicesModule\Events\NewAddressHandler
 	- Crm\InvoicesModule\Events\PaymentStatusChangeHandler

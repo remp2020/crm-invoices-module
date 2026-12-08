@@ -13,7 +13,6 @@ use Crm\UsersModule\DataProviders\AddressFormDataProviderInterface;
 use Crm\UsersModule\Repositories\AddressChangeRequestsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
 use Crm\UsersModule\Repositories\CountriesRepository;
-use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Tomaj\Form\Renderer\BootstrapRenderer;
 
@@ -25,7 +24,6 @@ class UserInvoiceFormFactory
 
     public function __construct(
         private readonly Translator $translator,
-        private readonly UsersRepository $usersRepository,
         private readonly ApplicationConfig $applicationConfig,
         private readonly CountriesRepository $countriesRepository,
         private readonly AddressesRepository $addressesRepository,
@@ -153,11 +151,6 @@ class UserInvoiceFormFactory
             null,
             'invoice',
         );
-
-        $updateArray = [
-            'invoice' => 1,
-        ];
-        $this->usersRepository->update($user, $updateArray);
 
         // invoice address can be accepted automatically
         if ($changeRequest) {
