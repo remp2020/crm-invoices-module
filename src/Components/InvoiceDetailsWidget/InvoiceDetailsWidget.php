@@ -47,6 +47,13 @@ class InvoiceDetailsWidget extends BaseLazyWidget
     {
         $form = $this->changeInvoiceDetailsFormFactory->create($this->getPresenter()->user);
 
+        if ($this->findInvoiceAddress() !== null) {
+            $form->addButton('remove', 'invoices.frontend.change_invoice_details.remove.submit')
+                ->setHtmlAttribute('type', 'submit')
+                ->setHtmlAttribute('form', $this['removeInvoiceDetailsForm']->getElementPrototype()->id)
+                ->setHtmlAttribute('class', 'btn btn-link');
+        }
+
         $this->changeInvoiceDetailsFormFactory->onSuccess = function () {
             $message = $this->translator->translate(
                 'invoices.frontend.change_invoice_details.warning',
