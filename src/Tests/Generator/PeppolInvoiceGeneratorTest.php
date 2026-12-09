@@ -195,8 +195,22 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
-        $xml = $this->parse($this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch()));
+        $xmlString = $this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch());
+
+        $xml = $this->parse($xmlString);
         $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
+        $this->assertSame($xmlString, $this->inject(InMemoryElectronicInvoiceXmlStorage::class)->load($invoice));
+    }
+
+    public function testGenerateInvoiceXmlAsStringReturnsStoredXml(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $this->inject(InMemoryElectronicInvoiceXmlStorage::class)->store($invoice, '<Invoice>stored</Invoice>');
+
+        $xmlString = $this->invoiceGenerator->generateInvoiceXmlAsString($invoice->related('payments')->fetch());
+
+        $this->assertSame('<Invoice>stored</Invoice>', $xmlString);
     }
 
     public function testGenerateInvoiceXmlAsStringNotApplicable(): void

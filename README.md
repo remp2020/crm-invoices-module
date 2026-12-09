@@ -162,6 +162,16 @@ electronicInvoicingPolicy:
 
 `ElectronicInvoicingPolicy` decides which invoices are issued electronically: invoices issued on or after the configured date to domestic buyers (buyer's country is the default country) with company ID (`buyer_id`). Foreign buyers, including reverse-charge invoices, are excluded. Currently only Slovak entities are supported; they are identified within PEPPOL network by DIČ (scheme `0245`). If buyer's DIČ is missing, electronic invoice is not generated.
 
+Electronic invoicing requires an XML storage, an implementation of `ElectronicInvoiceXmlStorageInterface`:
+
+```neon
+invoiceGenerator:
+    setup:
+        - setElectronicInvoiceXmlStorage(@yourXmlStorage)
+```
+
+The XML is generated only once, on the first `InvoiceGenerator::generateInvoiceXmlAsString()` call (download, email attachment, sending), and stored. Every following call returns the stored XML, it's never regenerated from current data (which might have changed since). Without the storage, generating XML of an electronic invoice throws `\LogicException`.
+
 Payment means (UNTDID 4461 code) of the invoice is based on the payment instrument declared by the payment gateway (see `PaymentInstrumentInterface` in PaymentsModule): card (`48`), bank transfer (`30`, including supplier's IBAN) or online payment service (`68`). Payments of gateways not declaring the instrument are marked as mutually defined (`ZZZ`).
 
 ### Issue delay

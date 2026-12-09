@@ -9,6 +9,8 @@ use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\ApplicationModule\Models\Redis\RedisClientFactory;
 use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Redis\RedisClientTraitException;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoiceXmlStorageException;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoiceXmlStorageInterface;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
@@ -34,6 +36,8 @@ class InvoiceGenerator
     private array $templateParams = [];
 
     private ?string $tempDir = null;
+
+    private ?ElectronicInvoiceXmlStorageInterface $electronicInvoiceXmlStorage = null;
 
     public function __construct(
         private readonly InvoicesRepository $invoicesRepository,
@@ -91,6 +95,11 @@ class InvoiceGenerator
     public function setTemplateParams(array $params): void
     {
         $this->templateParams = $params;
+    }
+
+    public function setElectronicInvoiceXmlStorage(ElectronicInvoiceXmlStorageInterface $storage): void
+    {
+        $this->electronicInvoiceXmlStorage = $storage;
     }
 
     /**
@@ -336,17 +345,19 @@ class InvoiceGenerator
             ],
             [
                 'file' => $payment->variable_symbol . '.xml',
-                'content' => $this->peppolInvoiceGenerator->generate($invoice),
+                'content' => $this->generateInvoiceXmlAsString($payment),
                 'mime_type' => 'application/xml',
             ],
         ];
     }
 
     /**
-     * Generates electronic (PEPPOL) invoice and returns contents as string. Invoice must be already generated and linked
-     * to payment.
+     * Returns XML of the electronic (PEPPOL) invoice. It's generated and stored on the first call, every following call
+     * returns the stored XML. Invoice must be already generated and linked to payment.
      *
      * @throws InvoiceGenerationException
+     * @throws ElectronicInvoiceXmlStorageException
+     * @throws RedisClientTraitException
      */
     public function generateInvoiceXmlAsString(ActiveRow $payment): string
     {
@@ -355,7 +366,30 @@ class InvoiceGenerator
             throw new InvoiceGenerationException("Electronic invoice cannot be generated for payment VS {$payment->variable_symbol}.");
         }
 
-        return $this->peppolInvoiceGenerator->generate($invoice);
+        if ($this->electronicInvoiceXmlStorage === null) {
+            throw new \LogicException(
+                "Electronic invoice [{$invoice->id}] requires XML storage, none is set. "
+                . "Call InvoiceGenerator::setElectronicInvoiceXmlStorage() in your config.",
+            );
+        }
+
+        $mutex = new RedisMutex(
+            client: $this->redis(),
+            name: 'invoice_xml_' . $invoice->id,
+            acquireTimeout: 3,
+            expireTimeout: 30,
+        );
+
+        return $mutex->synchronized(function () use ($invoice) {
+            $xml = $this->electronicInvoiceXmlStorage->load($invoice);
+            if ($xml !== null) {
+                return $xml;
+            }
+
+            $xml = $this->peppolInvoiceGenerator->generate($invoice);
+            $this->electronicInvoiceXmlStorage->store($invoice, $xml);
+            return $xml;
+        });
     }
 
     /**
