@@ -4,8 +4,8 @@ namespace Crm\InvoicesModule\Events;
 
 use Crm\ApplicationModule\Models\Config\ApplicationConfig;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
-use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
+use Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Events\NotificationContext;
 use Crm\UsersModule\Events\PreNotificationEvent;
@@ -16,7 +16,7 @@ use Tracy\ILogger;
 
 class PreNotificationEventHandler extends AbstractListener
 {
-    private $invoiceGenerator;
+    private $invoiceMailAttachments;
 
     private $paymentsRepository;
 
@@ -25,11 +25,11 @@ class PreNotificationEventHandler extends AbstractListener
     private $enabledNotificationHermesTypes = [];
 
     public function __construct(
-        InvoiceGenerator $invoiceGenerator,
+        InvoiceMailAttachments $invoiceMailAttachments,
         PaymentsRepository $paymentsRepository,
         ApplicationConfig $applicationConfig,
     ) {
-        $this->invoiceGenerator = $invoiceGenerator;
+        $this->invoiceMailAttachments = $invoiceMailAttachments;
         $this->paymentsRepository = $paymentsRepository;
         $this->applicationConfig = $applicationConfig;
     }
@@ -81,7 +81,7 @@ class PreNotificationEventHandler extends AbstractListener
                     throw new InvoiceGenerationException('Unable to find payment with ID [' . $params['payment']['id'] . '].');
                 }
 
-                $invoiceAttachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
+                $invoiceAttachments = $this->invoiceMailAttachments->get($payment);
                 $attachments = array_merge($attachments, $invoiceAttachments);
             } catch (PaymentNotInvoiceableException $e) {
                 // Do nothing, no invoice attachment; exception may be raised for valid payments that are not invoiceable

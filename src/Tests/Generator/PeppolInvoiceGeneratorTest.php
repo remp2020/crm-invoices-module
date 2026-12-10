@@ -12,6 +12,7 @@ use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -384,29 +385,77 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $this->assertSame($expected, $applies);
     }
 
-    public function testMailAttachmentsWithElectronicInvoice(): void
+    public static function mailAttachmentsDataProvider(): array
+    {
+        return [
+            'PdfInvoice_ShouldAttachPdf' => [
+                'companyTaxId' => null,
+                'allowXml' => false,
+                'allowPdfPreview' => false,
+                'expectedExtensions' => ['pdf'],
+            ],
+            'ElectronicInvoice_ShouldAttachNothing' => [
+                'companyTaxId' => '2021987654',
+                'allowXml' => false,
+                'allowPdfPreview' => false,
+                'expectedExtensions' => [],
+            ],
+            'ElectronicInvoiceWithXml_ShouldAttachXml' => [
+                'companyTaxId' => '2021987654',
+                'allowXml' => true,
+                'allowPdfPreview' => false,
+                'expectedExtensions' => ['xml'],
+            ],
+            'ElectronicInvoiceWithPdfPreview_ShouldAttachPdfPreview' => [
+                'companyTaxId' => '2021987654',
+                'allowXml' => false,
+                'allowPdfPreview' => true,
+                'expectedExtensions' => ['pdf'],
+            ],
+            'ElectronicInvoiceWithBoth_ShouldAttachPdfPreviewAndXml' => [
+                'companyTaxId' => '2021987654',
+                'allowXml' => true,
+                'allowPdfPreview' => true,
+                'expectedExtensions' => ['pdf', 'xml'],
+            ],
+        ];
+    }
+
+    #[DataProvider('mailAttachmentsDataProvider')]
+    public function testMailAttachments(
+        ?string $companyTaxId,
+        bool $allowXml,
+        bool $allowPdfPreview,
+        array $expectedExtensions,
+    ): void {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: $companyTaxId);
+        $payment = $invoice->related('payments')->fetch();
+
+        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->paymentsRepository);
+        $invoiceMailAttachments->allowElectronicInvoiceXml($allowXml);
+        $invoiceMailAttachments->allowElectronicInvoicePdfPreview($allowPdfPreview);
+        $attachments = $invoiceMailAttachments->get($payment);
+
+        $expectedFiles = [];
+        foreach ($expectedExtensions as $extension) {
+            $expectedFiles[] = $payment->variable_symbol . '.' . $extension;
+        }
+        $this->assertSame($expectedFiles, array_column($attachments, 'file'));
+    }
+
+    public function testMailAttachmentsWithoutXmlWhenStorageFails(): void
     {
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
         $payment = $invoice->related('payments')->fetch();
+        $this->inject(InMemoryElectronicInvoiceXmlStorage::class)->setFailing(true);
 
-        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
+        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->paymentsRepository);
+        $invoiceMailAttachments->allowElectronicInvoiceXml(true);
+        $attachments = $invoiceMailAttachments->get($payment);
 
-        $this->assertCount(2, $attachments);
-        $this->assertSame($payment->variable_symbol . '.pdf', $attachments[0]['file']);
-        $this->assertSame($payment->variable_symbol . '.xml', $attachments[1]['file']);
-    }
-
-    public function testMailAttachmentsWithoutElectronicInvoice(): void
-    {
-        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
-        $invoice = $this->createInvoice(companyId: null, companyTaxId: null);
-        $payment = $invoice->related('payments')->fetch();
-
-        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
-
-        $this->assertCount(1, $attachments);
-        $this->assertSame($payment->variable_symbol . '.pdf', $attachments[0]['file']);
+        $this->assertSame([], $attachments);
     }
 
     public static function renderedPdfDataProvider(): array

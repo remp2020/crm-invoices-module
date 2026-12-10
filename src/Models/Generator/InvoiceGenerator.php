@@ -287,7 +287,7 @@ class InvoiceGenerator
     }
 
     /**
-     * @deprecated Use renderInvoiceMailAttachments() for mail attachments (includes electronic invoice if applicable),
+     * @deprecated Use InvoiceMailAttachments::get() for mail attachments,
      *     or renderInvoicePDFAttachment() if you need only the PDF file.
      *
      * @throws PaymentNotInvoiceableException
@@ -318,37 +318,6 @@ class InvoiceGenerator
             'file' => $payment->variable_symbol . '.pdf',
             'content' => $this->generateInvoiceAsString($payment),
             'mime_type' => 'application/pdf',
-        ];
-    }
-
-    /**
-     * @return array<array{file: string, content: string, mime_type: string}>
-     * @throws PaymentNotInvoiceableException
-     * @throws InvoiceGenerationException|RedisClientTraitException|MpdfException
-     */
-    public function renderInvoiceMailAttachments(ActiveRow $payment): array
-    {
-        $invoice = $payment->invoice;
-        if (!$invoice) {
-            $invoice = $this->createInvoice($payment->user, $payment);
-            $payment = $this->paymentsRepository->find($payment->id);
-        }
-
-        if ($invoice->issue_mode !== InvoiceIssueModeEnum::Electronic->value) {
-            return [$this->renderInvoicePDFAttachment($payment)];
-        }
-
-        return [
-            [
-                'file' => $payment->variable_symbol . '.pdf',
-                'content' => $this->renderInvoice($payment)->toString(),
-                'mime_type' => 'application/pdf',
-            ],
-            [
-                'file' => $payment->variable_symbol . '.xml',
-                'content' => $this->generateInvoiceXmlAsString($payment),
-                'mime_type' => 'application/xml',
-            ],
         ];
     }
 

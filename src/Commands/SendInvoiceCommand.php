@@ -2,7 +2,7 @@
 
 namespace Crm\InvoicesModule\Commands;
 
-use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Events\NotificationEvent;
 use League\Event\Emitter;
@@ -15,18 +15,18 @@ class SendInvoiceCommand extends Command
 {
     private $paymentsRepository;
 
-    private $invoiceGenerator;
+    private $invoiceMailAttachments;
 
     private $emitter;
 
     public function __construct(
         PaymentsRepository $paymentsRepository,
-        InvoiceGenerator $invoiceGenerator,
+        InvoiceMailAttachments $invoiceMailAttachments,
         Emitter $emitter,
     ) {
         parent::__construct();
         $this->paymentsRepository = $paymentsRepository;
-        $this->invoiceGenerator = $invoiceGenerator;
+        $this->invoiceMailAttachments = $invoiceMailAttachments;
         $this->emitter = $emitter;
     }
 
@@ -79,7 +79,11 @@ class SendInvoiceCommand extends Command
         }
 
         // not catching exceptions; show them to runner with trace & message (this command is always run manually)
-        $attachments = $this->invoiceGenerator->renderInvoiceMailAttachments($payment);
+        $attachments = $this->invoiceMailAttachments->get($payment);
+        if (count($attachments) === 0) {
+            $output->writeln("<error>No invoice attachment to send.</error>");
+            return Command::FAILURE;
+        }
 
         $this->emitter->emit(new NotificationEvent(
             $this->emitter,
