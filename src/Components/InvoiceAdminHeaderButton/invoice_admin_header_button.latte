@@ -2,6 +2,9 @@
 <a href="{plink :Invoices:InvoicesAdmin:downloadInvoiceXml $payment->id}" class="btn btn-default btn-lg pull-right" style="margin-left: 7px;" title="{_invoices.frontend.invoice_button.download_xml}">
   <i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}
 </a>
+<a href="{plink :Invoices:InvoicesAdmin:previewInvoicePdf $payment->id}" target="_blank" class="btn btn-default btn-lg pull-right" style="margin-left: 7px;" title="{_invoices.frontend.invoice_button.preview_pdf}">
+  <i class="fa fa-file-pdf"></i> {_invoices.frontend.invoice_button.preview_pdf}
+</a>
 {else}
 <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}" target="_blank" class="btn btn-default btn-lg pull-right" style="margin-left: 7px;" title="{_invoices.frontend.invoice_button.download}">
   <i class="fa fa-file-invoice"></i> {_invoices.frontend.invoice_button.download}

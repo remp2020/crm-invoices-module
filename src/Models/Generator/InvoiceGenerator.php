@@ -173,9 +173,9 @@ class InvoiceGenerator
                 throw new InvoicePendingConfirmationException($payment->id);
             }
 
-            // Electronic invoice must have "issued_at=now", because the date we sent it to Peppol needs to match with
-            // the issue date. A pre-registered invoice number would break the order of numbers and dates, therefore
-            // we throw it away and claim new invoice number.
+            // Electronic invoice must have "issued_at=now", because the date we deliver it electronically needs to
+            // match with the issue date. A pre-registered invoice number would break the order of numbers and dates,
+            // therefore we throw it away and claim new invoice number.
             if ($payment->invoice_number === null || $issueMode === InvoiceIssueModeEnum::Electronic) {
                 $generateInvoiceNumber = false;
 
@@ -241,10 +241,11 @@ class InvoiceGenerator
     /**
      * @throws InvoiceGenerationException
      */
-    private function renderInvoice(ActiveRow $payment, bool $isPreview = false): PdfResponse
+    private function renderInvoice(ActiveRow $payment): PdfResponse
     {
         $locale = Locale::getPrimaryLanguage($this->translator->getLocale());
         $invoice = $this->invoicesRepository->find($payment->invoice_id);
+        $isPreview = $invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value;
         $engine = new Engine();
         $engine->setLocale($locale);
         $engine->addFilter('price', [$this->priceHelper, 'process']);
@@ -340,7 +341,7 @@ class InvoiceGenerator
         return [
             [
                 'file' => $payment->variable_symbol . '.pdf',
-                'content' => $this->renderInvoice($payment, true)->toString(),
+                'content' => $this->renderInvoice($payment)->toString(),
                 'mime_type' => 'application/pdf',
             ],
             [
@@ -352,7 +353,7 @@ class InvoiceGenerator
     }
 
     /**
-     * Returns XML of the electronic (PEPPOL) invoice. It's generated and stored on the first call, every following call
+     * Returns XML of the electronic invoice. It's generated and stored on the first call, every following call
      * returns the stored XML. Invoice must be already generated and linked to payment.
      *
      * @throws InvoiceGenerationException

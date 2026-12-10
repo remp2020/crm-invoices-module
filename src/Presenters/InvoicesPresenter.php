@@ -74,6 +74,18 @@ class InvoicesPresenter extends FrontendPresenter
         $this->sendResponse(new TextResponse($xml));
     }
 
+    public function actionPreviewInvoicePdf($id)
+    {
+        [$user, $payment] = $this->getUserPayment($id);
+        if (!$payment->invoice) {
+            throw new BadRequestException();
+        }
+
+        $pdf = $this->invoiceGenerator->renderInvoicePDF($user, $payment);
+        $pdf->setSaveMode(PdfResponse::INLINE);
+        $this->sendResponse($pdf);
+    }
+
     #[Requires(methods: 'POST', sameOrigin: true)]
     public function actionConfirmInvoiceDetails($id, int $addressUpdatedAt)
     {

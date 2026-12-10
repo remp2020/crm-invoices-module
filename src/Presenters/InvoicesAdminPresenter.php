@@ -148,7 +148,7 @@ class InvoicesAdminPresenter extends AdminPresenter
      *
      * @admin-access-level read
      */
-    public function actionPreviewInvoice($id)
+    public function actionPreviewInvoicePdf($id)
     {
         $payment = $this->paymentsRepository->find($id);
         if (!$payment?->invoice) {

@@ -3,6 +3,7 @@
 namespace Crm\InvoicesModule\Models\Sandbox;
 
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use ZipArchive;
 
 class InvoiceZipGenerator
@@ -22,9 +23,13 @@ class InvoiceZipGenerator
         unlink($zipFile);
 
         foreach ($payments as $payment) {
-            $invoiceContent = $this->invoiceGenerator->generateInvoiceAsString($payment);
-
-            $fileName = $payment->invoice->invoice_number->number . '.pdf';
+            if ($payment->invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value) {
+                $invoiceContent = $this->invoiceGenerator->generateInvoiceXmlAsString($payment);
+                $fileName = $payment->invoice->invoice_number->number . '.xml';
+            } else {
+                $invoiceContent = $this->invoiceGenerator->generateInvoiceAsString($payment);
+                $fileName = $payment->invoice->invoice_number->number . '.pdf';
+            }
 
             $tmpFile = tmpfile();
             fwrite($tmpFile, $invoiceContent);

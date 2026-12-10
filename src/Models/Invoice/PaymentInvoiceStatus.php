@@ -38,7 +38,7 @@ final class PaymentInvoiceStatus
     }
 
     /**
-     * The invoice has already been issued as an electronic (PEPPOL) invoice. XML is the tax document, no PDF is
+     * The invoice has already been issued as an electronic invoice. XML is the tax document, no PDF is
      * provided and the invoice must not be changed anymore.
      */
     public function isIssuedElectronically(): bool

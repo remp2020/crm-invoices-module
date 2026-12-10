@@ -11,9 +11,10 @@ frontend:
         invoice: Faktúra
         download: Stiahnuť faktúru
         download_xml: Stiahnuť XML faktúru
+        preview_pdf: Zobraziť náhľad PDF
         electronic_invoice_info:
-            title: 'Prečo nie je k dispozícii PDF?'
-            text: 'Faktúry pre firmy vystavujeme iba ako elektronické faktúry vo formáte XML (PEPPOL BIS Billing 3.0), ktoré sú oficiálnym daňovým dokladom. PDF verziu nevystavujeme.'
+            title: 'Kde nájdem PDF faktúru?'
+            text: 'Faktúry pre firmy vystavujeme iba ako elektronické faktúry vo formáte XML (PEPPOL BIS Billing 3.0), ktoré sú oficiálnym daňovým dokladom. PDF faktúru nevystavujeme. Na kontrolu si môžete zobraziť náhľad v PDF, ktorý nie je daňovým dokladom.'
             how_to_view: 'XML faktúru si môžete zobraziť vo svojom účtovnom softvéri alebo v službe na elektronickú fakturáciu.'
         close: Zavrieť
         edit: Upraviť faktúru
@@ -233,7 +234,7 @@ invoice_template:
     preview:
         watermark: NÁHĽAD
         title: Náhľad faktúry
-        note: 'Tento dokument je iba náhľadom faktúry a nie je daňovým dokladom. Faktúrou je priložený elektronický dokument vo formáte XML.'
+        note: 'Tento dokument je iba náhľadom faktúry. Daňovým dokladom je elektronická faktúra vo formáte XML.'
     date_issued: Dátum vyhotovenia
     date_due: Dátum splatnosti
     date_delivered: Dátum dodania tovaru/služby

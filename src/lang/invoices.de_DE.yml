@@ -3,9 +3,10 @@ frontend:
         invoice: Rechnung
         download: Rechnung herunterladen
         download_xml: XML-Rechnung herunterladen
+        preview_pdf: PDF-Vorschau anzeigen
         electronic_invoice_info:
-            title: 'Warum gibt es kein PDF?'
-            text: 'Rechnungen an Unternehmen werden ausschließlich als elektronische Rechnung im XML-Format (PEPPOL BIS Billing 3.0) ausgestellt, die das offizielle Steuerdokument ist. Eine PDF-Version wird nicht ausgestellt.'
+            title: 'Wo finde ich die PDF-Rechnung?'
+            text: 'Rechnungen an Unternehmen werden ausschließlich als elektronische Rechnung im XML-Format (PEPPOL BIS Billing 3.0) ausgestellt, die das offizielle Steuerdokument ist. Eine PDF-Rechnung wird nicht ausgestellt; zur Kontrolle können Sie eine PDF-Vorschau anzeigen, die kein Steuerdokument ist.'
             how_to_view: 'Sie können die XML-Rechnung in Ihrer Buchhaltungssoftware oder Ihrem E-Rechnungsdienst anzeigen.'
         close: Schließen
         edit: Rechnung bearbeiten
@@ -216,7 +217,7 @@ invoice_template:
     preview:
         watermark: VORSCHAU
         title: Rechnungsvorschau
-        note: 'Dieses Dokument ist nur eine Vorschau der Rechnung und kein Steuerbeleg. Die Rechnung ist das beigefügte elektronische Dokument im XML-Format.'
+        note: 'Dieses Dokument ist nur eine Vorschau der Rechnung. Steuerbeleg ist die elektronische Rechnung im XML-Format.'
     date_issued: Ausstellungsdatum
     date_due: Fälligkeitsdatum
     date_delivered: Lieferdatum

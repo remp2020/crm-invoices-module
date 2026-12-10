@@ -8,6 +8,11 @@
         <i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}
       </a>
     </li>
+    <li n:if="$status->isIssuedElectronically()">
+      <a href="{plink :Invoices:InvoicesAdmin:previewInvoicePdf $payment->id}" target="_blank">
+        <i class="fa fa-file-pdf"></i> {_invoices.frontend.invoice_button.preview_pdf}
+      </a>
+    </li>
     <li n:if="!$status->isIssuedElectronically()">
       <a href="{plink :Invoices:InvoicesAdmin:downloadInvoice $payment->id}">
         <i class="fa fa-download"></i> {_invoices.frontend.invoice_button.download}
@@ -59,7 +64,7 @@
 		{else}
 			<div class="btn-group electronic-invoice-actions">
 				<a target="_blank" class="btn btn-sm btn-primary" href="{plink :Invoices:Invoices:DownloadInvoice $payment->id}"><i class="fa fa-file-code"></i> {_invoices.frontend.invoice_button.download_xml}</a>
-				<button type="button" class="btn btn-sm btn-primary" data-electronic-invoice-dialog="electronic-invoice-info-{$payment->id}" aria-label="{_invoices.frontend.invoice_button.electronic_invoice_info.title}">
+				<button type="button" class="btn btn-sm btn-primary" data-electronic-invoice-dialog="electronic-invoice-info-{$payment->id}" title="{_invoices.frontend.invoice_button.electronic_invoice_info.title}" aria-label="{_invoices.frontend.invoice_button.electronic_invoice_info.title}">
 					<i class="fa fa-question-circle"></i>
 				</button>
 			</div>
@@ -74,6 +79,7 @@
 						<p>{_invoices.frontend.invoice_button.electronic_invoice_info.how_to_view}</p>
 					</div>
 					<div class="modal-footer">
+						<a n:if="$status->isIssuedElectronically()" target="_blank" class="btn btn-sm btn-default" href="{plink :Invoices:Invoices:previewInvoicePdf $payment->id}"><i class="fa fa-file-pdf"></i> {_invoices.frontend.invoice_button.preview_pdf}</a>
 						<button class="btn btn-sm btn-default">{_invoices.frontend.invoice_button.close}</button>
 					</div>
 				</form>

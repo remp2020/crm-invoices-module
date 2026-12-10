@@ -4,6 +4,7 @@ namespace Crm\InvoicesModule\DataProviders;
 
 use Crm\ApplicationModule\Models\User\UserDataProviderInterface;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 
 class InvoicesUserDataProvider implements UserDataProviderInterface
@@ -45,6 +46,13 @@ class InvoicesUserDataProvider implements UserDataProviderInterface
             $this->invoiceGenerator->renderInvoicePDFToFile($invoiceFile, $payment->user, $payment);
             $fileName = $payment->invoice->invoice_number->number . '.pdf';
             $files[$fileName] = $invoiceFile;
+
+            if ($payment->invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value) {
+                $xmlFile = tempnam(sys_get_temp_dir(), 'invoice');
+                file_put_contents($xmlFile, $this->invoiceGenerator->generateInvoiceXmlAsString($payment));
+                $xmlFileName = $payment->invoice->invoice_number->number . '.xml';
+                $files[$xmlFileName] = $xmlFile;
+            }
         }
 
         return $files;

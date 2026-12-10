@@ -6,11 +6,13 @@ use Crm\ApplicationModule\Repositories\ConfigCategoriesRepository;
 use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Seeders\ConfigsSeeder as ApplicationConfigsSeeder;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
+use Crm\InvoicesModule\DataProviders\InvoicesUserDataProvider;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -34,6 +36,7 @@ use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use SimpleXMLElement;
+use ZipArchive;
 
 class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 {
@@ -406,6 +409,76 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $this->assertSame($payment->variable_symbol . '.pdf', $attachments[0]['file']);
     }
 
+    public static function renderedPdfDataProvider(): array
+    {
+        return [
+            'ElectronicInvoice_ShouldRenderPreview' => [
+                'companyTaxId' => '2021987654',
+                'expectedPreview' => true,
+            ],
+            'PdfInvoice_ShouldRenderRegularPdf' => [
+                'companyTaxId' => null,
+                'expectedPreview' => false,
+            ],
+        ];
+    }
+
+    #[DataProvider('renderedPdfDataProvider')]
+    public function testRenderedPdfIsPreviewOnlyForElectronicInvoice(?string $companyTaxId, bool $expectedPreview): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: $companyTaxId);
+        $payment = $invoice->related('payments')->fetch();
+
+        $pdf = $this->invoiceGenerator->renderInvoicePDF($payment->user, $payment);
+
+        $this->assertSame($expectedPreview, (bool) $pdf->getMPDF()->showWatermarkText);
+    }
+
+    public function testZipContainsXmlOfElectronicInvoice(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $pdfInvoice = $this->createInvoice(
+            companyId: null,
+            companyTaxId: null,
+            paymentGatewayCode: BankTransfer::GATEWAY_CODE,
+            email: 'pdf@example.com',
+        );
+        $electronicInvoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $pdfPayment = $pdfInvoice->related('payments')->fetch();
+        $electronicPayment = $electronicInvoice->related('payments')->fetch();
+
+        $zipFile = $this->inject(InvoiceZipGenerator::class)->generate([$pdfPayment, $electronicPayment]);
+
+        $zip = new ZipArchive();
+        $zip->open($zipFile);
+
+        $this->assertSame(2, $zip->numFiles);
+        $this->assertNotFalse($zip->locateName('invoices/' . $pdfInvoice->invoice_number->number . '.pdf'));
+        $this->assertSame(
+            $this->invoiceGenerator->generateInvoiceXmlAsString($electronicPayment),
+            $zip->getFromName('invoices/' . $electronicInvoice->invoice_number->number . '.xml'),
+        );
+        $zip->close();
+        unlink($zipFile);
+    }
+
+    public function testUserDataDownloadContainsXmlOfElectronicInvoice(): void
+    {
+        $this->electronicInvoicingPolicy->setEnabledFrom('-1 day');
+        $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
+        $payment = $invoice->related('payments')->fetch();
+        $number = $invoice->invoice_number->number;
+
+        $files = $this->inject(InvoicesUserDataProvider::class)->downloadAttachments($payment->user_id);
+
+        $this->assertSame([$number . '.pdf', $number . '.xml'], array_keys($files));
+        $this->assertSame(
+            $this->invoiceGenerator->generateInvoiceXmlAsString($payment),
+            file_get_contents($files[$number . '.xml']),
+        );
+    }
+
     private function createInvoice(
         ?string $companyId,
         ?string $companyTaxId,
@@ -414,9 +487,10 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         bool $reverseCharge = false,
         ?array $items = null,
         string $paymentGatewayCode = 'test',
+        string $email = 'peppol@example.com',
     ): ActiveRow {
         $userManager = $this->inject(UserManager::class);
-        $user = $userManager->addNewUser('peppol@example.com', false, 'unknown', null, false);
+        $user = $userManager->addNewUser($email, false, 'unknown', null, false);
         $this->getRepository(UsersRepository::class)->update($user, ['invoice' => true]);
 
         $this->getRepository(AddressesRepository::class)->add(
