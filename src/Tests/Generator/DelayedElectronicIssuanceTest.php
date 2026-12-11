@@ -2,11 +2,15 @@
 
 namespace Crm\InvoicesModule\Tests\Generator;
 
+use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
 use Crm\ApplicationModule\Models\Event\LazyEventEmitter;
 use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Commands\IssuePendingElectronicInvoicesCommand;
+use Crm\InvoicesModule\DataProviders\InvoiceDetailsConfirmedDataProviderInterface;
 use Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler;
+use Crm\InvoicesModule\Events\ProformaInvoiceCreatedEvent;
+use Crm\InvoicesModule\Events\ProformaInvoiceCreatedHandler;
 use Crm\InvoicesModule\Models\Generator\InvoicePendingConfirmationException;
 use Crm\InvoicesModule\Models\Invoice\InvoiceChangedException;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
@@ -24,9 +28,7 @@ use Crm\PaymentsModule\Models\PaymentItem\PaymentItemContainer;
 use Crm\PaymentsModule\Repositories\PaymentGatewaysRepository;
 use Crm\PaymentsModule\Repositories\PaymentItemsRepository;
 use Crm\PaymentsModule\Repositories\PaymentMetaRepository;
-use Crm\PaymentsModule\Repositories\PaymentMethodsRepository;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
-use Crm\PaymentsModule\Repositories\RecurrentPaymentsRepository;
 use Crm\UsersModule\Events\NotificationEvent;
 use Crm\UsersModule\Events\PreNotificationEvent;
 use Crm\UsersModule\Models\Auth\UserManager;
@@ -36,10 +38,10 @@ use Crm\UsersModule\Repositories\CountriesRepository;
 use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tomaj\Hermes\Dispatcher;
 use Tomaj\Hermes\Driver\DriverInterface;
+use Tomaj\Hermes\Emitter as HermesEmitter;
 use Tomaj\Hermes\Handler\HandlerInterface;
 use Tomaj\Hermes\MessageInterface;
 
@@ -57,7 +59,6 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     private InvoiceNumbersRepository $invoiceNumbersRepository;
     private PaymentMetaRepository $paymentMetaRepository;
     private PaymentsRepository $paymentsRepository;
-    private RecurrentPaymentsRepository $recurrentPaymentsRepository;
     private UsersRepository $usersRepository;
 
     protected function requiredRepositories(): array
@@ -73,9 +74,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
             PaymentGatewaysRepository::class,
             PaymentItemsRepository::class,
             PaymentMetaRepository::class,
-            PaymentMethodsRepository::class,
             PaymentsRepository::class,
-            RecurrentPaymentsRepository::class,
             UsersRepository::class,
         ];
     }
@@ -101,7 +100,6 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->invoiceNumbersRepository = $this->getRepository(InvoiceNumbersRepository::class);
         $this->paymentMetaRepository = $this->getRepository(PaymentMetaRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
-        $this->recurrentPaymentsRepository = $this->getRepository(RecurrentPaymentsRepository::class);
         $this->usersRepository = $this->getRepository(UsersRepository::class);
 
         $this->user = $this->inject(UserManager::class)->addNewUser('example@example.com', false, 'unknown', null, false);
@@ -276,51 +274,6 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->assertEquals($pdfInvoice->invoice_number_id, $payment->invoice_number_id);
     }
 
-    public static function recurrentChargeDataProvider(): array
-    {
-        return [
-            'SameCompanyIds_ShouldIssue' => [
-                'parentInvoiced' => true,
-                'changedTaxId' => null,
-                'shouldIssue' => true,
-            ],
-            'ChangedTaxId_ShouldWait' => [
-                'parentInvoiced' => true,
-                'changedTaxId' => '2099999999',
-                'shouldIssue' => false,
-            ],
-            'ParentWithoutInvoice_ShouldWait' => [
-                'parentInvoiced' => false,
-                'changedTaxId' => null,
-                'shouldIssue' => false,
-            ],
-        ];
-    }
-
-    #[DataProvider('recurrentChargeDataProvider')]
-    public function testRecurrentCharge(bool $parentInvoiced, ?string $changedTaxId, bool $shouldIssue): void
-    {
-        $address = $this->addInvoiceAddress();
-        $parentPayment = $this->addPayment(new DateTime('-10 days'));
-        if ($parentInvoiced) {
-            $this->invoiceIssuer->issue($parentPayment);
-        }
-
-        $payment = $this->addPayment(new DateTime('-1 hour'));
-        $this->addRecurrentCharge($parentPayment, $payment);
-
-        if ($changedTaxId !== null) {
-            $this->addressesRepository->update($address, ['company_tax_id' => $changedTaxId]);
-        }
-
-        if (!$shouldIssue) {
-            $this->expectException(InvoicePendingConfirmationException::class);
-        }
-        $invoice = $this->invoiceIssuer->issue($payment);
-
-        $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
-    }
-
     public function testConfirmOnlyPendingPayments(): void
     {
         $this->addInvoiceAddress();
@@ -364,6 +317,47 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
 
         $this->assertNull($status->pendingConfirmationUntil);
         $this->assertTrue($status->isGeneratable());
+    }
+
+    public function testDataProviderConfirmsInvoiceDetails(): void
+    {
+        $address = $this->addInvoiceAddress();
+        $payment = $this->addPayment(new DateTime('-1 hour'));
+        $provider = new class implements InvoiceDetailsConfirmedDataProviderInterface {
+            public array $calls = [];
+
+            public function isConfirmed(ActiveRow $payment, ActiveRow $invoiceAddress): bool
+            {
+                $this->calls[] = [$payment->id, $invoiceAddress->id];
+                return true;
+            }
+        };
+        // separate manager, so the provider doesn't leak to other tests through the shared container
+        $dataProviderManager = new DataProviderManager();
+        $dataProviderManager->registerDataProvider(InvoiceDetailsConfirmedDataProviderInterface::PATH, $provider);
+        $invoiceDetailsConfirmation = new InvoiceDetailsConfirmation(
+            $this->electronicInvoicingPolicy,
+            $this->paymentsRepository,
+            $this->paymentMetaRepository,
+            $dataProviderManager,
+            $this->addressesRepository,
+            $this->inject(HermesEmitter::class),
+        );
+        $invoiceDetailsConfirmation->setIssueDelay('3 days');
+
+        $pendingUntil = $invoiceDetailsConfirmation->pendingUntil($payment, $address);
+
+        $this->assertNull($pendingUntil);
+        $this->assertEquals([[$payment->id, $address->id]], $provider->calls);
+    }
+
+    public function testProformaInvoiceCreatedConfirmsPayment(): void
+    {
+        $payment = $this->addPayment(new DateTime());
+
+        $this->inject(ProformaInvoiceCreatedHandler::class)->handle(new ProformaInvoiceCreatedEvent($payment));
+
+        $this->assertTrue($this->paymentMetaRepository->exists($payment, InvoiceDetailsConfirmation::PAYMENT_META_KEY));
     }
 
     public function testCommandIssuesDueInvoices(): void
@@ -436,20 +430,6 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->paymentsRepository->update($payment, ['paid_at' => $paidAt]);
 
         return $this->paymentsRepository->find($payment->id);
-    }
-
-    private function addRecurrentCharge(ActiveRow $parentPayment, ActiveRow $payment): void
-    {
-        $paymentMethod = $this->getRepository(PaymentMethodsRepository::class)
-            ->add($this->user->id, $this->paymentGateway->id, 'token');
-        $recurrentPayment = $this->recurrentPaymentsRepository->add(
-            $paymentMethod,
-            $parentPayment,
-            $payment->paid_at,
-            null,
-            0,
-        );
-        $this->recurrentPaymentsRepository->update($recurrentPayment, ['payment_id' => $payment->id]);
     }
 
     private function addInvoiceAddress(?string $taxId = '2012345678'): ActiveRow

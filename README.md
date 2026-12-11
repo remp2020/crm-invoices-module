@@ -196,8 +196,11 @@ invoiceDetailsConfirmation:
 Until `paid_at` + delay, `InvoiceIssuer::issue()` throws `InvoicePendingConfirmationException` (a `PaymentNotInvoiceableException`) instead of issuing the invoice, unless the invoice details are confirmed (`InvoiceDetailsConfirmation`):
 
 - the user saved the invoice details after the payment (`UserInvoiceFormFactory`, `ChangeInvoiceDetailsFormFactory`); such invoices are issued right away,
-- the payment is a recurrent charge and the company ID and DIČ of the invoice address match the invoice of the previous payment,
 - an admin issued the invoice from the payment detail.
+
+These confirmations are stored in payment meta `invoice_details_confirmed` (`InvoiceDetailsConfirmation::confirmPayment()`).
+
+Other rules can confirm the invoice details without the buyer, e.g. a recurrent charge whose company ID and DIČ match the invoice of the previous payment. Implement `InvoiceDetailsConfirmedDataProviderInterface` and register it at `invoices.dataprovider.invoice_details_confirmed`. The invoice details are confirmed if any provider returns true; providers can't revoke a confirmation. None is registered by default.
 
 `invoices:issue-pending-electronic` issues the invoices once the delay passes. Keep the invoiceable period (`generate_invoice_limit_from*` configs) longer than the delay, otherwise the invoices won't be issued at all.
 

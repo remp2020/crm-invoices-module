@@ -45,6 +45,8 @@ use Crm\InvoicesModule\Events\NewAddressHandler;
 use Crm\InvoicesModule\Events\NewInvoiceEvent;
 use Crm\InvoicesModule\Events\PaymentStatusChangeHandler;
 use Crm\InvoicesModule\Events\PreNotificationEventHandler;
+use Crm\InvoicesModule\Events\ProformaInvoiceCreatedEvent;
+use Crm\InvoicesModule\Events\ProformaInvoiceCreatedHandler;
 use Crm\InvoicesModule\Events\ReceiptPreNotificationEventHandler;
 use Crm\InvoicesModule\Hermes\IssueInvoiceHandler;
 use Crm\InvoicesModule\Hermes\ZipInvoicesHandler;
@@ -196,6 +198,10 @@ class InvoicesModule extends CrmModule
         $emitter->addListener(
             PaymentChangeStatusEvent::class,
             PaymentStatusChangeHandler::class,
+        );
+        $emitter->addListener(
+            ProformaInvoiceCreatedEvent::class,
+            ProformaInvoiceCreatedHandler::class,
         );
     }
 

@@ -57,6 +57,7 @@ services:
 	- Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler
 	- Crm\InvoicesModule\Events\NewAddressHandler
 	- Crm\InvoicesModule\Events\PaymentStatusChangeHandler
+	- Crm\InvoicesModule\Events\ProformaInvoiceCreatedHandler
 	- Crm\InvoicesModule\Forms\ChangeInvoiceDetailsFormFactory
 	- Crm\InvoicesModule\Forms\ChangeInvoiceFormFactory
 	- Crm\InvoicesModule\Forms\ChangeInvoiceItemsFormFactory

@@ -3,10 +3,11 @@
 namespace Crm\InvoicesModule\Models\Invoice;
 
 use Crm\ApplicationModule\Hermes\HermesMessage;
+use Crm\ApplicationModule\Models\DataProvider\DataProviderManager;
+use Crm\InvoicesModule\DataProviders\InvoiceDetailsConfirmedDataProviderInterface;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Repositories\PaymentMetaRepository;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
-use Crm\PaymentsModule\Repositories\RecurrentPaymentsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
 use DateTime;
 use Nette\Database\Table\ActiveRow;
@@ -26,7 +27,7 @@ final class InvoiceDetailsConfirmation
         private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly PaymentMetaRepository $paymentMetaRepository,
-        private readonly RecurrentPaymentsRepository $recurrentPaymentsRepository,
+        private readonly DataProviderManager $dataProviderManager,
         private readonly AddressesRepository $addressesRepository,
         private readonly HermesEmitter $hermesEmitter,
     ) {
@@ -115,22 +116,23 @@ final class InvoiceDetailsConfirmation
         $this->paymentMetaRepository->add($payment, self::PAYMENT_META_KEY, 1);
     }
 
-    /**
-     * Buyer accepted the company identifiers on the previous invoice of a recurrent charge already.
-     */
     private function isConfirmed(ActiveRow $payment, ActiveRow $invoiceAddress): bool
     {
         if ($this->paymentMetaRepository->exists($payment, self::PAYMENT_META_KEY)) {
             return true;
         }
 
-        $recurrentPayment = $this->recurrentPaymentsRepository->findByPayment($payment);
-        $parentInvoice = $recurrentPayment?->parent_payment?->invoice;
-        if ($parentInvoice === null) {
-            return false;
+        /** @var InvoiceDetailsConfirmedDataProviderInterface[] $providers */
+        $providers = $this->dataProviderManager->getProviders(
+            InvoiceDetailsConfirmedDataProviderInterface::PATH,
+            InvoiceDetailsConfirmedDataProviderInterface::class,
+        );
+        foreach ($providers as $provider) {
+            if ($provider->isConfirmed($payment, $invoiceAddress)) {
+                return true;
+            }
         }
 
-        return $parentInvoice->buyer_id === $invoiceAddress->company_id
-            && $parentInvoice->buyer_tax_id === $invoiceAddress->company_tax_id;
+        return false;
     }
 }
