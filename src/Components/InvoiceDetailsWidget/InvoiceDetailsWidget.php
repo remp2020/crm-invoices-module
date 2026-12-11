@@ -12,7 +12,9 @@ use Crm\InvoicesModule\Forms\ChangeInvoiceDetailsFormFactory;
 use Crm\UsersModule\Repositories\AddressesRepository;
 use Crm\UsersModule\Repositories\CantDeleteAddressException;
 use Crm\UsersModule\Repositories\UsersRepository;
+use Nette\Application\BadRequestException;
 use Nette\Database\Table\ActiveRow;
+use Nette\Http\IResponse;
 use Nette\Localization\Translator;
 
 #[PublicWidget]
@@ -45,6 +47,10 @@ class InvoiceDetailsWidget extends BaseLazyWidget
 
     public function createComponentChangeInvoiceDetailsForm()
     {
+        if (!$this->getPresenter()->getUser()->isLoggedIn()) {
+            throw new BadRequestException('User is not logged in.', httpCode: IResponse::S403_Forbidden);
+        }
+
         $form = $this->changeInvoiceDetailsFormFactory->create($this->getPresenter()->user);
 
         if ($this->findInvoiceAddress() !== null) {
@@ -69,6 +75,10 @@ class InvoiceDetailsWidget extends BaseLazyWidget
 
     public function createComponentRemoveInvoiceDetailsForm(): Form
     {
+        if (!$this->getPresenter()->getUser()->isLoggedIn()) {
+            throw new BadRequestException('User is not logged in.', httpCode: IResponse::S403_Forbidden);
+        }
+
         $form = new Form();
         $form->setTranslator($this->translator);
         $form->addProtection();
