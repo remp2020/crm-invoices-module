@@ -17,6 +17,7 @@ use Crm\PaymentsModule\Models\VatRate\VatProcessor;
 use Latte\Engine;
 use Latte\Essential\TranslatorExtension;
 use Locale;
+use Malkusch\Lock\Exception\MutexException;
 use Malkusch\Lock\Mutex\RedisMutex;
 use Mpdf\MpdfException;
 use Nette\Database\Table\ActiveRow;
@@ -221,6 +222,7 @@ class InvoiceGenerator
      *
      * @throws InvoiceGenerationException
      * @throws ElectronicInvoiceXmlStorageException
+     * @throws MutexException
      * @throws RedisClientTraitException
      */
     public function generateInvoiceXmlAsString(ActiveRow $payment): string
