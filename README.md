@@ -181,6 +181,8 @@ invoiceGenerator:
 
 The XML is generated only once, on the first `InvoiceGenerator::generateInvoiceXmlAsString()` call (download, email attachment, sending), and stored. Every following call returns the stored XML, it's never regenerated from current data (which might have changed since). Without the storage, generating XML of an electronic invoice throws `\LogicException`.
 
+Delivery of electronic invoices (e.g. to a Peppol access point) isn't part of this module. A delivery handler typically listens to the `new-invoice` Hermes message. Don't use Hermes retries (`RetryTrait`, throwing on a temporary failure) in it: a retried message is sent again to every handler of `new-invoice`, including the "New invoice" scenario trigger, so scenarios would run (and send emails) again. Retry failed deliveries from a scheduled command instead.
+
 Payment means (UNTDID 4461 code) of the invoice is based on the payment instrument declared by the payment gateway (see `PaymentInstrumentInterface` in PaymentsModule): card (`48`), bank transfer (`30`, including supplier's IBAN) or online payment service (`68`). Payments of gateways not declaring the instrument are marked as mutually defined (`ZZZ`).
 
 ### Issue delay
