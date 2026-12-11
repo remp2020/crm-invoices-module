@@ -9,11 +9,11 @@ use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\DataProviders\InvoicesUserDataProvider;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
-use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Generator\PeppolBisXmlGenerator;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments;
+use Crm\InvoicesModule\Models\Invoice\SkElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -40,12 +40,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use SimpleXMLElement;
 use ZipArchive;
 
-class PeppolInvoiceGeneratorTest extends DatabaseTestCase
+class PeppolBisXmlGeneratorTest extends DatabaseTestCase
 {
     private InvoiceGenerator $invoiceGenerator;
     private InvoiceIssuer $invoiceIssuer;
-    private PeppolInvoiceGenerator $peppolInvoiceGenerator;
-    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
+    private PeppolBisXmlGenerator $peppolBisXmlGenerator;
+    private SkElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private PaymentsRepository $paymentsRepository;
     private CountriesRepository $countriesRepository;
 
@@ -83,8 +83,8 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
         $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
-        $this->peppolInvoiceGenerator = $this->inject(PeppolInvoiceGenerator::class);
-        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
+        $this->peppolBisXmlGenerator = $this->inject(PeppolBisXmlGenerator::class);
+        $this->electronicInvoicingPolicy = $this->inject(SkElectronicInvoicingPolicy::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
         $this->countriesRepository = $this->getRepository(CountriesRepository::class);
 
@@ -144,7 +144,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
             items: [new DonationPaymentItem('Subscription', 7.99, 23)],
         );
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertEquals(6.50, (float) $xml->xpath('//cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount')[0]);
         $this->assertEquals(1.49, (float) $xml->xpath('/inv:Invoice/cac:TaxTotal/cbc:TaxAmount')[0]);
@@ -156,7 +156,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654');
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertSame('ZZZ', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
         $this->assertSame($invoice->variable_symbol, (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentID')[0]);
@@ -167,7 +167,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: Comfortpay::GATEWAY_CODE);
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertSame('48', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
         $this->assertEmpty($xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount'));
@@ -177,7 +177,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
     {
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: BankTransfer::GATEWAY_CODE);
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertSame('30', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
         $this->assertSame('SK3112000000198742637541', (string) $xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID')[0]);
@@ -191,7 +191,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', paymentGatewayCode: BankTransfer::GATEWAY_CODE);
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertSame('ZZZ', (string) $xml->xpath('//cac:PaymentMeans/cbc:PaymentMeansCode')[0]);
         $this->assertEmpty($xml->xpath('//cac:PaymentMeans/cac:PayeeFinancialAccount'));
@@ -251,7 +251,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: '2021987654', companyVatId: 'SK2021987654');
         $this->assertSame(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
 
-        $xml = $this->parse($this->peppolInvoiceGenerator->generate($invoice));
+        $xml = $this->parse($this->peppolBisXmlGenerator->generate($invoice));
 
         $this->assertSame($invoice->invoice_number->number, (string) $xml->xpath('/inv:Invoice/cbc:ID')[0]);
         $this->assertSame('380', (string) $xml->xpath('//cbc:InvoiceTypeCode')[0]);

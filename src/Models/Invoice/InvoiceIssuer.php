@@ -26,7 +26,7 @@ final class InvoiceIssuer
         private readonly ApplicationConfig $applicationConfig,
         private readonly InvoiceNumberInterface $invoiceNumber,
         private readonly AddressesRepository $addressesRepository,
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
         private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
     ) {

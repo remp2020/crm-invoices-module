@@ -13,7 +13,7 @@
       <p>
         {capture $companyName}<strong>{$invoiceAddress->company_name}</strong>{/capture}
         {capture $paidAt}<span class="text-nowrap">{$payment->paid_at|localizedDate:false,false}</span>{/capture}
-        {capture $issueAt}<span class="text-nowrap">{$electronicInvoicingPolicy->scheduledIssueAt($payment)|localizedDate:false,false}</span>{/capture}
+        {capture $issueAt}<span class="text-nowrap">{$invoiceDetailsConfirmation->scheduledIssueAt($payment)|localizedDate:false,false}</span>{/capture}
         {_invoices.frontend.pending_invoice_confirmation.text, ['company_name' => $companyName, 'paid_at' => $paidAt, 'issue_at' => $issueAt]|noescape}
         <a href="{plink :Invoices:Invoices:invoiceDetails}" style="text-decoration: underline;">{_invoices.frontend.pending_invoice_confirmation.change}</a>
       </p>

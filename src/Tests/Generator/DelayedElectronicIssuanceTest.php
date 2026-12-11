@@ -8,12 +8,12 @@ use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Commands\IssuePendingElectronicInvoicesCommand;
 use Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler;
 use Crm\InvoicesModule\Models\Generator\InvoicePendingConfirmationException;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceChangedException;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
+use Crm\InvoicesModule\Models\Invoice\SkElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
@@ -49,7 +49,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     private ActiveRow $paymentGateway;
 
     private InvoiceIssuer $invoiceIssuer;
-    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
+    private SkElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private InvoiceDetailsConfirmation $invoiceDetailsConfirmation;
 
     private AddressesRepository $addressesRepository;
@@ -93,7 +93,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         parent::setUp();
 
         $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
-        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
+        $this->electronicInvoicingPolicy = $this->inject(SkElectronicInvoicingPolicy::class);
         $this->invoiceDetailsConfirmation = $this->inject(InvoiceDetailsConfirmation::class);
 
         $this->addressesRepository = $this->getRepository(AddressesRepository::class);
@@ -112,13 +112,13 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->paymentGateway = $this->getRepository(PaymentGatewaysRepository::class)->add('test', 'test', 10, true, true);
 
         $this->electronicInvoicingPolicy->setEnabledFrom('-1 month');
-        $this->electronicInvoicingPolicy->setIssueDelay('3 days');
+        $this->invoiceDetailsConfirmation->setIssueDelay('3 days');
     }
 
     public function tearDown(): void
     {
         $this->electronicInvoicingPolicy->setEnabledFrom(null);
-        $this->electronicInvoicingPolicy->setIssueDelay(null);
+        $this->invoiceDetailsConfirmation->setIssueDelay(null);
         parent::tearDown();
     }
 
@@ -127,11 +127,11 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $paidAt = new DateTime('2027-01-10 23:30:00');
         $payment = $this->addPayment($paidAt);
 
-        $this->assertEquals(new DateTime('2027-01-13 23:30:00'), $this->electronicInvoicingPolicy->scheduledIssueAt($payment));
+        $this->assertEquals(new DateTime('2027-01-13 23:30:00'), $this->invoiceDetailsConfirmation->scheduledIssueAt($payment));
 
-        $this->electronicInvoicingPolicy->setIssueDelay(null);
+        $this->invoiceDetailsConfirmation->setIssueDelay(null);
 
-        $this->assertEquals($paidAt, $this->electronicInvoicingPolicy->scheduledIssueAt($payment));
+        $this->assertEquals($paidAt, $this->invoiceDetailsConfirmation->scheduledIssueAt($payment));
     }
 
     public function testPendingElectronicInvoiceIsNotIssued(): void

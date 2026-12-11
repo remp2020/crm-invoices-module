@@ -2,6 +2,9 @@
 
 namespace Crm\InvoicesModule\Models\Generator;
 
+/**
+ * @internal Only the Slovak scheme (0245) is supported.
+ */
 final class PeppolEndpoint
 {
     // Slovak tax identification number (DIČ); not yet part of EASCode constants

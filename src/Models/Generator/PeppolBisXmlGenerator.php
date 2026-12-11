@@ -35,7 +35,7 @@ use NumNum\UBL\UnitCode;
 /**
  * Generates electronic invoices in PEPPOL BIS Billing 3.0 (UBL 2.1) format.
  */
-class PeppolInvoiceGenerator
+final class PeppolBisXmlGenerator implements ElectronicInvoiceXmlGeneratorInterface
 {
     private const string CUSTOMIZATION_ID = 'urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0';
     private const string PROFILE_ID = 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0';

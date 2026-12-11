@@ -12,7 +12,7 @@ frontend:
         preview_pdf: PDF-előnézet megtekintése
         electronic_invoice_info:
             title: 'Hol találom a PDF-számlát?'
-            text: 'A cégek részére kiállított számlákat kizárólag XML formátumú elektronikus számlaként (PEPPOL BIS Billing 3.0) bocsátjuk ki, amely a hivatalos adóügyi bizonylat. PDF-számla nem készül; ellenőrzéshez megtekintheti a PDF-előnézetet, amely nem adóügyi bizonylat.'
+            text: 'A cégek részére kiállított számlákat kizárólag XML formátumú elektronikus számlaként bocsátjuk ki, amely a hivatalos adóügyi bizonylat. PDF-számla nem készül; ellenőrzéshez megtekintheti a PDF-előnézetet, amely nem adóügyi bizonylat.'
             how_to_view: 'Az XML számlát könyvelőprogramjában vagy e-számlázási szolgáltatásban tekintheti meg.'
         close: Bezárás
         invoice_details: Számlázási adatok

@@ -4,7 +4,6 @@ namespace Crm\InvoicesModule\Components\PendingInvoiceConfirmationWidget;
 
 use Crm\ApplicationModule\Models\Widget\BaseLazyWidget;
 use Crm\ApplicationModule\Models\Widget\LazyWidgetManager;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\UsersModule\Repositories\AddressesRepository;
 use Crm\UsersModule\Repositories\UsersRepository;
@@ -17,7 +16,6 @@ final class PendingInvoiceConfirmationWidget extends BaseLazyWidget
     public function __construct(
         LazyWidgetManager $lazyWidgetManager,
         private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
         private readonly UsersRepository $usersRepository,
         private readonly AddressesRepository $addressesRepository,
     ) {
@@ -39,7 +37,7 @@ final class PendingInvoiceConfirmationWidget extends BaseLazyWidget
 
         $this->template->payments = $payments;
         $this->template->invoiceAddress = $this->addressesRepository->address($user, 'invoice');
-        $this->template->electronicInvoicingPolicy = $this->electronicInvoicingPolicy;
+        $this->template->invoiceDetailsConfirmation = $this->invoiceDetailsConfirmation;
         $this->template->setFile(__DIR__ . '/pending_invoice_confirmation_widget.latte');
         $this->template->render();
     }

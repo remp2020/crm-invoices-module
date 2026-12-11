@@ -5,7 +5,7 @@ namespace Crm\InvoicesModule\Commands;
 use Crm\ApplicationModule\Commands\DecoratedCommandTrait;
 use Crm\InvoicesModule\Models\Generator\InvoicePendingConfirmationException;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicyInterface;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
@@ -23,7 +23,7 @@ final class IssuePendingElectronicInvoicesCommand extends Command
     use DecoratedCommandTrait;
 
     public function __construct(
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly AddressesRepository $addressesRepository,
         private readonly InvoiceIssuer $invoiceIssuer,

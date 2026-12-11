@@ -3,9 +3,9 @@
 namespace Crm\InvoicesModule\Tests\Models;
 
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
+use Crm\InvoicesModule\Models\Invoice\SkElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoicesRepository;
 use Crm\InvoicesModule\Tests\BaseTestCase;
@@ -25,7 +25,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class PaymentInvoiceStatusResolverTest extends BaseTestCase
 {
     private PaymentInvoiceStatusResolver $resolver;
-    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
+    private SkElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private InvoicesRepository $invoicesRepository;
     private PaymentsRepository $paymentsRepository;
     private UsersRepository $usersRepository;
@@ -38,7 +38,7 @@ class PaymentInvoiceStatusResolverTest extends BaseTestCase
         parent::setUp();
 
         $this->resolver = $this->inject(PaymentInvoiceStatusResolver::class);
-        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
+        $this->electronicInvoicingPolicy = $this->inject(SkElectronicInvoicingPolicy::class);
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
         $this->usersRepository = $this->getRepository(UsersRepository::class);

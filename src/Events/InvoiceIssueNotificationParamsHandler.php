@@ -2,7 +2,7 @@
 
 namespace Crm\InvoicesModule\Events;
 
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicyInterface;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Events\PreNotificationEvent;
@@ -20,7 +20,7 @@ final class InvoiceIssueNotificationParamsHandler extends AbstractListener
     public function __construct(
         private readonly PaymentsRepository $paymentsRepository,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
     ) {
     }
 

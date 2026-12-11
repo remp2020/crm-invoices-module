@@ -6,7 +6,7 @@ frontend:
         preview_pdf: PDF-Vorschau anzeigen
         electronic_invoice_info:
             title: 'Wo finde ich die PDF-Rechnung?'
-            text: 'Rechnungen an Unternehmen werden ausschließlich als elektronische Rechnung im XML-Format (PEPPOL BIS Billing 3.0) ausgestellt, die das offizielle Steuerdokument ist. Eine PDF-Rechnung wird nicht ausgestellt; zur Kontrolle können Sie eine PDF-Vorschau anzeigen, die kein Steuerdokument ist.'
+            text: 'Rechnungen an Unternehmen werden ausschließlich als elektronische Rechnung im XML-Format ausgestellt, die das offizielle Steuerdokument ist. Eine PDF-Rechnung wird nicht ausgestellt; zur Kontrolle können Sie eine PDF-Vorschau anzeigen, die kein Steuerdokument ist.'
             how_to_view: 'Sie können die XML-Rechnung in Ihrer Buchhaltungssoftware oder Ihrem E-Rechnungsdienst anzeigen.'
         close: Schließen
         edit: Rechnung bearbeiten

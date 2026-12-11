@@ -14,7 +14,7 @@ frontend:
         preview_pdf: Show PDF preview
         electronic_invoice_info:
             title: 'Where is the PDF invoice?'
-            text: 'Invoices issued to companies are provided only as an electronic invoice in XML format (PEPPOL BIS Billing 3.0), which is the official tax document. A PDF invoice is not issued. You can view a PDF preview for reference; it is not a tax document.'
+            text: 'Invoices issued to companies are provided only as an electronic invoice in XML format, which is the official tax document. A PDF invoice is not issued. You can view a PDF preview for reference; it is not a tax document.'
             how_to_view: 'You can view the XML invoice in your accounting software or e-invoicing service.'
         close: Close
         edit: Edit invoice

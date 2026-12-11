@@ -7,8 +7,8 @@ services:
 		factory: Crm\InvoicesModule\Models\Generator\InvoiceGenerator
 		setup:
 			- setTempDir('%tempRoot%/mpdf')
-	peppolInvoiceGenerator: Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator
-	electronicInvoicingPolicy: Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy
+	electronicInvoiceXmlGenerator: Crm\InvoicesModule\Models\Generator\PeppolBisXmlGenerator
+	electronicInvoicingPolicy: Crm\InvoicesModule\Models\Invoice\SkElectronicInvoicingPolicy
 	invoiceIssuer: Crm\InvoicesModule\Models\Invoice\InvoiceIssuer
 	invoiceMailAttachments: Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments
 	receiptGenerator:
@@ -70,7 +70,7 @@ services:
 	- Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator
 	- Crm\InvoicesModule\Models\Vat\VatModeDetector
 	- Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver
-	- Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation
+	invoiceDetailsConfirmation: Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation
 
 	euVatValidator:
 		factory: Crm\InvoicesModule\Models\Api\EuVatValidator

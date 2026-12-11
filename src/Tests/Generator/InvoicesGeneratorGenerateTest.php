@@ -7,10 +7,10 @@ use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
+use Crm\InvoicesModule\Models\Invoice\SkElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -41,7 +41,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
 
     private InvoiceGenerator $invoiceGenerator;
     private InvoiceIssuer $invoiceIssuer;
-    private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
+    private SkElectronicInvoicingPolicy $electronicInvoicingPolicy;
 
     private ConfigsRepository $configsRepository;
     private InvoiceNumbersRepository $invoiceNumbersRepository;
@@ -79,7 +79,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
         $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
-        $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
+        $this->electronicInvoicingPolicy = $this->inject(SkElectronicInvoicingPolicy::class);
         $this->invoiceNumbersRepository = $this->getRepository(InvoiceNumbersRepository::class);
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);

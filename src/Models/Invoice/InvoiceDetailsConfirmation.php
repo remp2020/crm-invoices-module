@@ -14,14 +14,16 @@ use Tomaj\Hermes\Emitter as HermesEmitter;
 
 /**
  * Electronic invoice can't be changed once issued. Its issuance waits until the buyer confirms the invoice details,
- * at most until ElectronicInvoicingPolicy::scheduledIssueAt().
+ * at most until scheduledIssueAt().
  */
 final class InvoiceDetailsConfirmation
 {
     public const PAYMENT_META_KEY = 'invoice_details_confirmed';
 
+    private ?string $issueDelay = null;
+
     public function __construct(
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly PaymentMetaRepository $paymentMetaRepository,
         private readonly RecurrentPaymentsRepository $recurrentPaymentsRepository,
@@ -30,9 +32,29 @@ final class InvoiceDetailsConfirmation
     ) {
     }
 
+    /**
+     * Gives the buyer time to check the invoice details before the electronic invoice is issued. It can't be changed
+     * afterward.
+     *
+     * @param string|null $issueDelay Relative time format, e.g. '3 days'.
+     */
+    public function setIssueDelay(?string $issueDelay): void
+    {
+        $this->issueDelay = $issueDelay;
+    }
+
+    public function scheduledIssueAt(ActiveRow $payment): DateTime
+    {
+        $issueAt = clone $payment->paid_at;
+        if ($this->issueDelay !== null) {
+            $issueAt->modify('+' . $this->issueDelay);
+        }
+        return $issueAt;
+    }
+
     public function pendingUntil(ActiveRow $payment, ActiveRow $invoiceAddress): ?DateTime
     {
-        $issueAt = $this->electronicInvoicingPolicy->scheduledIssueAt($payment);
+        $issueAt = $this->scheduledIssueAt($payment);
         if ($issueAt <= new DateTime()) {
             return null;
         }

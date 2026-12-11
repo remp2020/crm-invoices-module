@@ -150,7 +150,7 @@ invoicesPreNotificationEventHandler:
         - enableForNotificationHermesTypes('new-subscription', 'payment-status-change', 'some-other-hermes-message')
 ```  
 
-## Electronic invoices (PEPPOL BIS Billing 3.0)
+## Electronic invoices
 
 Module can generate electronic invoices in [PEPPOL BIS Billing 3.0](https://docs.peppol.eu/poacc/billing/3.0/) (UBL 2.1) format. The feature is disabled by default. To enable it, configure the date from which the electronic invoices should be issued:
 
@@ -160,7 +160,16 @@ electronicInvoicingPolicy:
         - setEnabledFrom('2027-01-01')
 ```
 
-`ElectronicInvoicingPolicy` decides which invoices are issued electronically: invoices issued on or after the configured date to domestic buyers (buyer's country is the default country) with company ID (`buyer_id`). Foreign buyers, including reverse-charge invoices, are excluded. Currently only Slovak entities are supported; they are identified within PEPPOL network by DIČ (scheme `0245`). If buyer's DIČ is missing, electronic invoice is not generated.
+`ElectronicInvoicingPolicyInterface` decides which invoices are issued electronically. The default `SkElectronicInvoicingPolicy` implements Slovak rules: payments received on or after the configured date from domestic buyers (buyer's country is the default country) with company ID. Foreign buyers, including reverse-charge invoices, are excluded. Buyers are identified within PEPPOL network by DIČ (scheme `0245`); if buyer's DIČ is missing, electronic invoice is not issued. The default XML generator `PeppolBisXmlGenerator` supports only Slovak PEPPOL endpoints as well; a policy accepting other buyers needs its own generator too.
+
+To apply other rules or XML format, replace the services with your implementations of `ElectronicInvoicingPolicyInterface` / `ElectronicInvoiceXmlGeneratorInterface`:
+
+```neon
+electronicInvoicingPolicy: App\YourElectronicInvoicingPolicy
+electronicInvoiceXmlGenerator: App\YourElectronicInvoiceXmlGenerator
+```
+
+`setEnabledFrom()` belongs to the default policy; remove it from your config when replacing the policy, otherwise the container fails to compile.
 
 Electronic invoicing requires an XML storage, an implementation of `ElectronicInvoiceXmlStorageInterface`:
 
@@ -179,9 +188,8 @@ Payment means (UNTDID 4461 code) of the invoice is based on the payment instrume
 Electronic invoice can't be changed once issued. Optionally, its issuance can be delayed to give the buyer time to check the invoice details:
 
 ```neon
-electronicInvoicingPolicy:
+invoiceDetailsConfirmation:
     setup:
-        - setEnabledFrom('2027-01-01')
         - setIssueDelay('3 days')
 ```
 

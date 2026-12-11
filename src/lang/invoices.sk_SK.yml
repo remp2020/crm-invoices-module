@@ -14,7 +14,7 @@ frontend:
         preview_pdf: Zobraziť náhľad PDF
         electronic_invoice_info:
             title: 'Kde nájdem PDF faktúru?'
-            text: 'Faktúry pre firmy vystavujeme iba ako elektronické faktúry vo formáte XML (PEPPOL BIS Billing 3.0), ktoré sú oficiálnym daňovým dokladom. PDF faktúru nevystavujeme. Na kontrolu si môžete zobraziť náhľad v PDF, ktorý nie je daňovým dokladom.'
+            text: 'Faktúry pre firmy vystavujeme iba ako elektronické faktúry vo formáte XML, ktoré sú oficiálnym daňovým dokladom. PDF faktúru nevystavujeme. Na kontrolu si môžete zobraziť náhľad v PDF, ktorý nie je daňovým dokladom.'
             how_to_view: 'XML faktúru si môžete zobraziť vo svojom účtovnom softvéri alebo v službe na elektronickú fakturáciu.'
         close: Zavrieť
         edit: Upraviť faktúru

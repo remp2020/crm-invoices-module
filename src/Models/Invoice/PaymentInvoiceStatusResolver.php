@@ -19,7 +19,7 @@ class PaymentInvoiceStatusResolver
         private readonly DataProviderManager $dataProviderManager,
         private readonly InvoicesRepository $invoicesRepository,
         private readonly AddressesRepository $addressesRepository,
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
+        private readonly ElectronicInvoicingPolicyInterface $electronicInvoicingPolicy,
         private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
     ) {
     }

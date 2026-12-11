@@ -40,7 +40,7 @@ class InvoiceGenerator
         private readonly Translator $translator,
         RedisClientFactory $redisClientFactory,
         private readonly VatProcessor $vatProcessor,
-        private readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
+        private readonly ElectronicInvoiceXmlGeneratorInterface $electronicInvoiceXmlGenerator,
         private readonly InvoiceIssuer $invoiceIssuer,
     ) {
         $this->redisClientFactory = $redisClientFactory;
@@ -250,7 +250,7 @@ class InvoiceGenerator
                 return $xml;
             }
 
-            $xml = $this->peppolInvoiceGenerator->generate($invoice);
+            $xml = $this->electronicInvoiceXmlGenerator->generate($invoice);
             $this->electronicInvoiceXmlStorage->store($invoice, $xml);
             return $xml;
         });
