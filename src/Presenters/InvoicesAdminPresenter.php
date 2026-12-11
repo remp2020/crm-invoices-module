@@ -10,8 +10,10 @@ use Crm\InvoicesModule\Forms\ChangeInvoiceFormFactory;
 use Crm\InvoicesModule\Forms\ChangeInvoiceItemsFormFactory;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
+use Crm\InvoicesModule\Models\Invoice\InvoiceChangedException;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceSandbox;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -31,6 +33,7 @@ class InvoicesAdminPresenter extends AdminPresenter
 {
     public function __construct(
         private readonly InvoiceGenerator $invoiceGenerator,
+        private readonly InvoiceIssuer $invoiceIssuer,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly InvoiceNumbersRepository $invoiceNumbersRepository,
         private readonly InvoicesRepository $invoiceRepository,
@@ -62,7 +65,7 @@ class InvoicesAdminPresenter extends AdminPresenter
 
         if ($status->getIssueMode() === InvoiceIssueModeEnum::Electronic) {
             if ($status->isGeneratable()) {
-                $this->invoiceGenerator->createInvoice($payment->user, $payment);
+                $this->invoiceIssuer->issue($payment);
             }
             $this->redirect('downloadInvoiceXml', $payment->id);
         }
@@ -108,34 +111,18 @@ class InvoicesAdminPresenter extends AdminPresenter
         $this->invoiceDetailsConfirmation->confirmPayment($payment);
 
         if ($status->reissuableAsElectronic) {
-            $pdfInvoiceId = $payment->invoice_id;
-            $pdfInvoiceNumberId = $payment->invoice_number_id;
-
-            $unlinked = $this->paymentsRepository->getTable()
-                ->where(['id' => $payment->id, 'invoice_id' => $pdfInvoiceId])
-                ->update(['invoice_id' => null]);
-            if ($unlinked === 0) {
+            try {
+                $this->invoiceIssuer->reissueAsElectronic($payment);
+            } catch (InvoiceChangedException) {
                 $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.changed'), 'error');
                 $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
-            }
-
-            try {
-                $this->invoiceGenerator->createInvoice($payment->user, $payment);
             } catch (\Throwable $e) {
-                // manual rollback, it conflicts with invoice number assignmed mutex used in createInvoice()
-                $payment = $this->paymentsRepository->find($payment->id);
-                if ($payment->invoice_id === null) {
-                    $this->paymentsRepository->update($payment, [
-                        'invoice_id' => $pdfInvoiceId,
-                        'invoice_number_id' => $pdfInvoiceNumberId,
-                    ]);
-                }
                 Debugger::log($e, Debugger::EXCEPTION);
                 $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.failed'), 'error');
                 $this->redirect(':Payments:PaymentsAdmin:show', $payment->id);
             }
         } else {
-            $this->invoiceGenerator->createInvoice($payment->user, $payment);
+            $this->invoiceIssuer->issue($payment);
         }
 
         $this->flashMessage($this->translator->translate('invoices.admin.issue_electronic_invoice.success'));

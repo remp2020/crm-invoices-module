@@ -12,6 +12,7 @@ use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments;
 use Crm\InvoicesModule\Models\Sandbox\InvoiceZipGenerator;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
@@ -42,6 +43,7 @@ use ZipArchive;
 class PeppolInvoiceGeneratorTest extends DatabaseTestCase
 {
     private InvoiceGenerator $invoiceGenerator;
+    private InvoiceIssuer $invoiceIssuer;
     private PeppolInvoiceGenerator $peppolInvoiceGenerator;
     private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private PaymentsRepository $paymentsRepository;
@@ -80,6 +82,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         parent::setUp();
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
+        $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
         $this->peppolInvoiceGenerator = $this->inject(PeppolInvoiceGenerator::class);
         $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
@@ -432,7 +435,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $invoice = $this->createInvoice(companyId: '87654321', companyTaxId: $companyTaxId);
         $payment = $invoice->related('payments')->fetch();
 
-        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->paymentsRepository);
+        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->invoiceIssuer, $this->paymentsRepository);
         $invoiceMailAttachments->allowElectronicInvoiceXml($allowXml);
         $invoiceMailAttachments->allowElectronicInvoicePdfPreview($allowPdfPreview);
         $attachments = $invoiceMailAttachments->get($payment);
@@ -451,7 +454,7 @@ class PeppolInvoiceGeneratorTest extends DatabaseTestCase
         $payment = $invoice->related('payments')->fetch();
         $this->inject(InMemoryElectronicInvoiceXmlStorage::class)->setFailing(true);
 
-        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->paymentsRepository);
+        $invoiceMailAttachments = new InvoiceMailAttachments($this->invoiceGenerator, $this->invoiceIssuer, $this->paymentsRepository);
         $invoiceMailAttachments->allowElectronicInvoiceXml(true);
         $attachments = $invoiceMailAttachments->get($payment);
 

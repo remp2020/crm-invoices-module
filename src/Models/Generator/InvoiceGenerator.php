@@ -11,14 +11,9 @@ use Crm\ApplicationModule\Models\Redis\RedisClientTrait;
 use Crm\ApplicationModule\Models\Redis\RedisClientTraitException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoiceXmlStorageException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoiceXmlStorageInterface;
-use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
-use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
-use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumberInterface;
-use Crm\InvoicesModule\Repositories\InvoicesRepository;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\PaymentsModule\Models\VatRate\VatProcessor;
-use Crm\PaymentsModule\Repositories\PaymentsRepository;
-use Crm\UsersModule\Repositories\AddressesRepository;
 use Latte\Engine;
 use Latte\Essential\TranslatorExtension;
 use Locale;
@@ -40,18 +35,13 @@ class InvoiceGenerator
     private ?ElectronicInvoiceXmlStorageInterface $electronicInvoiceXmlStorage = null;
 
     public function __construct(
-        private readonly InvoicesRepository $invoicesRepository,
-        private readonly PaymentsRepository $paymentsRepository,
         private readonly ApplicationConfig $applicationConfig,
         private readonly PriceHelper $priceHelper,
         private readonly Translator $translator,
-        private readonly InvoiceNumberInterface $invoiceNumber,
         RedisClientFactory $redisClientFactory,
-        private readonly AddressesRepository $addressesRepository,
         private readonly VatProcessor $vatProcessor,
         private readonly PeppolInvoiceGenerator $peppolInvoiceGenerator,
-        private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
-        private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
+        private readonly InvoiceIssuer $invoiceIssuer,
     ) {
         $this->redisClientFactory = $redisClientFactory;
     }
@@ -109,105 +99,12 @@ class InvoiceGenerator
      */
     public function generate(ActiveRow $user, ActiveRow $payment): ?PdfResponse
     {
-        $this->createInvoice($user, $payment);
-        $payment = $this->paymentsRepository->find($payment->id);
-        if ($payment->invoice_id === null) {
+        $invoice = $this->invoiceIssuer->issue($payment);
+        if ($payment->user->id !== $user->id) {
             return null;
         }
 
-        return $this->renderInvoicePDF($user, $payment);
-    }
-
-    /**
-     * Creates invoice of the payment (without rendering it) if it doesn't exist yet.
-     *
-     * @return ActiveRow Invoice of the payment.
-     * @throws PaymentNotInvoiceableException
-     * @throws RedisClientTraitException
-     */
-    public function createInvoice(ActiveRow $user, ActiveRow $payment): ActiveRow
-    {
-        // load before mutex in case config is not in cache (do not want to slow down mutex)
-        $generateInvoiceNumberForPaidPayment = filter_var($this->applicationConfig->get('generate_invoice_number_for_paid_payment'), FILTER_VALIDATE_BOOLEAN);
-
-        $mutex = new RedisMutex(
-            client: $this->redis(),
-            name: 'invoice_generator_' . $payment->id,
-            acquireTimeout: 3,
-            expireTimeout: 30,
-        );
-
-        $invoice = $mutex->synchronized(function () use ($user, $payment, $generateInvoiceNumberForPaidPayment) {
-            // refresh to have current data
-            $payment = $this->paymentsRepository->find($payment->id);
-
-            // invoice exists
-            if ($payment->invoice_id !== null) {
-                return $payment->invoice;
-            }
-
-            $paymentInvoiceable = $this->invoicesRepository->isPaymentInvoiceable($payment, checkUserAddress: true);
-
-            $issueMode = InvoiceIssueModeEnum::Pdf;
-            if ($paymentInvoiceable) {
-                $invoiceAddress = $this->addressesRepository->address($user, 'invoice');
-                if ($this->electronicInvoicingPolicy->appliesToAddress($invoiceAddress, $payment->paid_at)) {
-                    $issueMode = InvoiceIssueModeEnum::Electronic;
-                }
-            }
-
-            if ($issueMode === InvoiceIssueModeEnum::Electronic
-                && $this->invoiceDetailsConfirmation->pendingUntil($payment, $invoiceAddress) !== null
-            ) {
-                // If the buyer removes the tax ID by the time the invoice is generated (after "pending until" date),
-                // we will need to generate PDF invoice instead and backdate its delivery date. Its number
-                // has to be allocated now to keep numbers ascending with issue dates.
-                //
-                // The allocated number will not be used if we proceed with e-invoice after the confirmation period.
-                if ($payment->invoice_number === null && $generateInvoiceNumberForPaidPayment) {
-                    $invoiceNumber = $this->invoiceNumber->getNextInvoiceNumber($payment);
-                    $this->paymentsRepository->update($payment, [
-                        'invoice_number_id' => $invoiceNumber->id,
-                    ]);
-                }
-                throw new InvoicePendingConfirmationException($payment->id);
-            }
-
-            // Electronic invoice must have "issued_at=now", because the date we deliver it electronically needs to
-            // match with the issue date. A pre-registered invoice number would break the order of numbers and dates,
-            // therefore we throw it away and claim new invoice number.
-            if ($payment->invoice_number === null || $issueMode === InvoiceIssueModeEnum::Electronic) {
-                $generateInvoiceNumber = false;
-
-                $invoiceNumberGeneratable = $this->invoicesRepository->isInvoiceNumberGeneratable($payment);
-
-                // generate invoice number if payment is invoiceable
-                if ($paymentInvoiceable) {
-                    $generateInvoiceNumber = true;
-                // or if invoice number generation is enabled for every paid payment
-                } elseif ($generateInvoiceNumberForPaidPayment && $invoiceNumberGeneratable) {
-                    $generateInvoiceNumber = true;
-                }
-
-                if ($generateInvoiceNumber) {
-                    $invoiceNumber = $this->invoiceNumber->getNextInvoiceNumber($payment);
-                    $this->paymentsRepository->update($payment, [
-                        'invoice_number_id' => $invoiceNumber->id,
-                    ]);
-                }
-            }
-
-            // payment is invoiceable => generate invoice
-            if ($paymentInvoiceable && $payment->invoice_number) {
-                $invoice = $this->invoicesRepository->add($user, $payment, $issueMode);
-            } else {
-                throw new PaymentNotInvoiceableException($payment->id);
-            }
-
-            return $invoice;
-        });
-
-        return $invoice;
+        return $this->renderInvoice($invoice);
     }
 
     /**
@@ -219,7 +116,7 @@ class InvoiceGenerator
     public function renderInvoicePDF($user, $payment): ?PdfResponse
     {
         if ($payment->user->id === $user->id) {
-            return $this->renderInvoice($payment);
+            return $this->renderInvoice($payment->invoice);
         }
         return null;
     }
@@ -230,7 +127,7 @@ class InvoiceGenerator
     public function renderInvoicePDFToFile($filePath, $user, $payment): ?PdfResponse
     {
         if ($payment->user->id === $user->id) {
-            $pdf = $this->renderInvoice($payment);
+            $pdf = $this->renderInvoice($payment->invoice);
             file_put_contents($filePath, $pdf->toString());
             return $pdf;
         }
@@ -241,10 +138,10 @@ class InvoiceGenerator
     /**
      * @throws InvoiceGenerationException
      */
-    private function renderInvoice(ActiveRow $payment): PdfResponse
+    private function renderInvoice(ActiveRow $invoice): PdfResponse
     {
         $locale = Locale::getPrimaryLanguage($this->translator->getLocale());
-        $invoice = $this->invoicesRepository->find($payment->invoice_id);
+        $payment = $invoice->related('payments')->fetch();
         $isPreview = $invoice->issue_mode === InvoiceIssueModeEnum::Electronic->value;
         $engine = new Engine();
         $engine->setLocale($locale);
@@ -263,7 +160,7 @@ class InvoiceGenerator
         );
 
         if (!$template) {
-            throw new InvoiceGenerationException("Error in rendering invoice template for payment #{$payment->id}", 100);
+            throw new InvoiceGenerationException("Error in rendering invoice template of invoice #{$invoice->id}", 100);
         }
 
         $pdf = new PdfResponse($template);
@@ -271,7 +168,7 @@ class InvoiceGenerator
         $pdf->setPageMargins('10,10,10,10,2,6');
         $pdf->setPageFormat('A4');
         $pdf->setPageOrientation(PdfResponse::ORIENTATION_PORTRAIT);
-        $pdf->setDocumentTitle($payment->variable_symbol);
+        $pdf->setDocumentTitle($invoice->variable_symbol);
         if ($supplier = $this->applicationConfig->get('supplier_name')) {
             $pdf->setDocumentAuthor($supplier);
         }
@@ -309,14 +206,11 @@ class InvoiceGenerator
      */
     public function renderInvoicePDFAttachment(ActiveRow $payment): array
     {
-        if (!$payment->invoice_id) {
-            $this->createInvoice($payment->user, $payment);
-            $payment = $this->paymentsRepository->find($payment->id);
-        }
+        $invoice = $payment->invoice ?? $this->invoiceIssuer->issue($payment);
 
         return [
             'file' => $payment->variable_symbol . '.pdf',
-            'content' => $this->generateInvoiceAsString($payment),
+            'content' => $this->renderInvoice($invoice)->toString(),
             'mime_type' => 'application/pdf',
         ];
     }
@@ -374,6 +268,6 @@ class InvoiceGenerator
             throw new InvoiceGenerationException("No linked invoice for payment VS {$payment->variable_symbol}. Cannot generate PDF attachment.");
         }
 
-        return $this->renderInvoice($payment)->toString();
+        return $this->renderInvoice($payment->invoice)->toString();
     }
 }

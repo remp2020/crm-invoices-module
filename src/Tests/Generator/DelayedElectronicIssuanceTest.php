@@ -7,12 +7,12 @@ use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Commands\IssuePendingElectronicInvoicesCommand;
 use Crm\InvoicesModule\Events\InvoiceIssueNotificationParamsHandler;
-use Crm\InvoicesModule\Hermes\GenerateInvoiceHandler;
-use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\InvoicePendingConfirmationException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceChangedException;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -40,6 +40,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tomaj\Hermes\Dispatcher;
 use Tomaj\Hermes\Driver\DriverInterface;
+use Tomaj\Hermes\Handler\HandlerInterface;
 use Tomaj\Hermes\MessageInterface;
 
 class DelayedElectronicIssuanceTest extends DatabaseTestCase
@@ -47,7 +48,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     private ActiveRow $user;
     private ActiveRow $paymentGateway;
 
-    private InvoiceGenerator $invoiceGenerator;
+    private InvoiceIssuer $invoiceIssuer;
     private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
     private InvoiceDetailsConfirmation $invoiceDetailsConfirmation;
 
@@ -91,7 +92,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     {
         parent::setUp();
 
-        $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
+        $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
         $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->invoiceDetailsConfirmation = $this->inject(InvoiceDetailsConfirmation::class);
 
@@ -161,7 +162,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->assertEquals(1, $this->invoiceNumbersRepository->totalCount());
 
         $this->addressesRepository->update($address, ['company_tax_id' => null]);
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->assertEquals(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
         $this->assertEquals($preRegisteredNumberId, $invoice->invoice_number_id);
@@ -172,7 +173,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->addInvoiceAddress();
         $payment = $this->addPayment(new DateTime('-4 days'));
 
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
         $this->assertEqualsWithDelta(new DateTime(), $invoice->created_date, 5);
@@ -183,7 +184,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $this->addInvoiceAddress(taxId: null);
         $payment = $this->addPayment(new DateTime('-1 hour'));
 
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->assertEquals(InvoiceIssueModeEnum::Pdf->value, $invoice->issue_mode);
     }
@@ -194,7 +195,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $payment = $this->addPayment(new DateTime('-1 hour'));
         $this->invoiceDetailsConfirmation->confirmPayment($payment);
 
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
     }
@@ -203,18 +204,76 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     {
         $address = $this->addInvoiceAddress(taxId: null);
         $payment = $this->addPayment(new DateTime('-1 hour'));
-        $pdfInvoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $pdfInvoice = $this->invoiceIssuer->issue($payment);
         $this->addressesRepository->update($address, ['company_tax_id' => '2012345678']);
 
         $this->invoiceDetailsConfirmation->confirmPayment($payment);
-        $this->paymentsRepository->getTable()->where('id', $payment->id)->update(['invoice_id' => null]);
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->reissueAsElectronic($this->paymentsRepository->find($payment->id));
 
         $this->assertEquals(InvoiceIssueModeEnum::Pdf->value, $pdfInvoice->issue_mode);
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
         $this->assertNotEquals($pdfInvoice->invoice_number_id, $invoice->invoice_number_id);
         $this->assertEquals($pdfInvoice->invoice_number_id, $this->getRepository(InvoicesRepository::class)->find($pdfInvoice->id)->invoice_number_id);
         $this->assertEquals($invoice->id, $this->paymentsRepository->find($payment->id)->invoice_id);
+    }
+
+    public function testElectronicInvoiceIsNotReplaced(): void
+    {
+        $this->addInvoiceAddress();
+        $payment = $this->addPayment(new DateTime('-1 hour'));
+        $this->invoiceDetailsConfirmation->confirmPayment($payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
+        $payment = $this->paymentsRepository->find($payment->id);
+
+        try {
+            $this->invoiceIssuer->reissueAsElectronic($payment);
+            $this->fail('Electronic invoice should never be replaced.');
+        } catch (\LogicException) {
+        }
+
+        $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
+        $this->assertEquals($invoice->id, $this->paymentsRepository->find($payment->id)->invoice_id);
+    }
+
+    public function testPdfInvoiceReplacementRefusedWhenInvoiceChanged(): void
+    {
+        $address = $this->addInvoiceAddress(taxId: null);
+        $payment = $this->addPayment(new DateTime('-1 hour'));
+        $this->invoiceIssuer->issue($payment);
+        $this->addressesRepository->update($address, ['company_tax_id' => '2012345678']);
+        $this->invoiceDetailsConfirmation->confirmPayment($payment);
+        $payment = $this->paymentsRepository->find($payment->id);
+
+        $this->paymentsRepository->getTable()->where('id', $payment->id)->update(['invoice_id' => null]);
+
+        try {
+            $this->invoiceIssuer->reissueAsElectronic($payment);
+            $this->fail('Replacement of a changed invoice should be refused.');
+        } catch (InvoiceChangedException) {
+        }
+
+        $this->assertNull($this->paymentsRepository->find($payment->id)->invoice_id);
+        $this->assertEquals(1, $this->getRepository(InvoicesRepository::class)->totalCount());
+    }
+
+    public function testPdfInvoiceRelinkedWhenReplacementFails(): void
+    {
+        $address = $this->addInvoiceAddress(taxId: null);
+        $payment = $this->addPayment(new DateTime('-1 hour'));
+        $pdfInvoice = $this->invoiceIssuer->issue($payment);
+        $payment = $this->paymentsRepository->find($payment->id);
+
+        $this->addressesRepository->update($address, ['company_tax_id' => '2012345678']);
+
+        try {
+            $this->invoiceIssuer->reissueAsElectronic($payment);
+            $this->fail('Replacement with unconfirmed invoice details should fail.');
+        } catch (InvoicePendingConfirmationException) {
+        }
+
+        $payment = $this->paymentsRepository->find($payment->id);
+        $this->assertEquals($pdfInvoice->id, $payment->invoice_id);
+        $this->assertEquals($pdfInvoice->invoice_number_id, $payment->invoice_number_id);
     }
 
     public static function recurrentChargeDataProvider(): array
@@ -244,7 +303,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $address = $this->addInvoiceAddress();
         $parentPayment = $this->addPayment(new DateTime('-10 days'));
         if ($parentInvoiced) {
-            $this->invoiceGenerator->createInvoice($this->user, $parentPayment);
+            $this->invoiceIssuer->issue($parentPayment);
         }
 
         $payment = $this->addPayment(new DateTime('-1 hour'));
@@ -257,7 +316,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         if (!$shouldIssue) {
             $this->expectException(InvoicePendingConfirmationException::class);
         }
-        $invoice = $this->invoiceGenerator->createInvoice($this->user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
     }
@@ -270,14 +329,14 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
         $beforeEnabledFromPayment = $this->addPayment(new DateTime('-2 months'));
 
         $dispatcher = new Dispatcher($this->inject(DriverInterface::class));
-        $generateInvoiceHandler = $this->createMock(GenerateInvoiceHandler::class);
-        $generateInvoiceHandler->expects($this->once())
+        $issueInvoiceHandler = $this->createMock(HandlerInterface::class);
+        $issueInvoiceHandler->expects($this->once())
             ->method('handle')
             ->with($this->callback(function (MessageInterface $message) use ($pendingPayment) {
                 return $message->getPayload()['payment_id'] === $pendingPayment->id;
             }))
             ->willReturn(true);
-        $dispatcher->registerHandler('generate_invoice', $generateInvoiceHandler);
+        $dispatcher->registerHandler('generate_invoice', $issueInvoiceHandler);
 
         $this->invoiceDetailsConfirmation->confirm($this->user);
         $dispatcher->handle();
@@ -356,7 +415,7 @@ class DelayedElectronicIssuanceTest extends DatabaseTestCase
     private function assertPending(ActiveRow $payment): void
     {
         try {
-            $this->invoiceGenerator->createInvoice($this->user, $payment);
+            $this->invoiceIssuer->issue($payment);
             $this->fail('Electronic invoice should wait for the confirmation.');
         } catch (InvoicePendingConfirmationException) {
         }

@@ -9,6 +9,7 @@ use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
@@ -39,6 +40,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
     private ?ActiveRow $user = null;
 
     private InvoiceGenerator $invoiceGenerator;
+    private InvoiceIssuer $invoiceIssuer;
     private ElectronicInvoicingPolicy $electronicInvoicingPolicy;
 
     private ConfigsRepository $configsRepository;
@@ -76,6 +78,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         parent::setUp();
 
         $this->invoiceGenerator = $this->inject(InvoiceGenerator::class);
+        $this->invoiceIssuer = $this->inject(InvoiceIssuer::class);
         $this->electronicInvoicingPolicy = $this->inject(ElectronicInvoicingPolicy::class);
         $this->invoiceNumbersRepository = $this->getRepository(InvoiceNumbersRepository::class);
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
@@ -513,7 +516,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         $preRegisteredNumber = $this->inject(InvoiceNumber::class)->getNextInvoiceNumber($payment);
         $this->paymentsRepository->update($payment, ['invoice_number_id' => $preRegisteredNumber->id]);
 
-        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $payment = $this->paymentsRepository->find($payment->id);
         $this->assertEquals($invoice->invoice_number_id, $payment->invoice_number_id);
@@ -537,7 +540,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         $paidAt = new DateTime('-1 hour');
         $payment = $this->addPayment($user, $paidAt, $paidAt);
         $address = $this->addUserAddress('invoice', company: true);
-        $this->invoiceGenerator->createInvoice($user, $payment);
+        $this->invoiceIssuer->issue($payment);
 
         $this->getRepository(AddressesRepository::class)->update($address, ['company_tax_id' => null]);
         $this->electronicInvoicingPolicy->setEnabledFrom('+1 day');
@@ -579,7 +582,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         $paidAt = new DateTime('-1 hour');
         $payment = $this->addPayment($user, $paidAt, $paidAt);
         $this->addUserAddress('invoice', company: true);
-        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
 
         $this->invoicesRepository->update($invoice, ['buyer_name' => 'Changed']);
 
@@ -599,7 +602,7 @@ class InvoicesGeneratorGenerateTest extends DatabaseTestCase
         $payment = $this->addPayment($user, $paidAt, $paidAt);
         $this->addUserAddress('invoice', company: true);
 
-        $invoice = $this->invoiceGenerator->createInvoice($user, $payment);
+        $invoice = $this->invoiceIssuer->issue($payment);
         $this->assertEquals(InvoiceIssueModeEnum::Electronic->value, $invoice->issue_mode);
         return $invoice;
     }

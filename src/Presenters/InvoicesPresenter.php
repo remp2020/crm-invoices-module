@@ -8,6 +8,7 @@ use Crm\InvoicesModule\Models\Generator\InvoiceGenerationException;
 use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Invoice\InvoiceDetailsConfirmation;
 use Crm\InvoicesModule\Models\Invoice\InvoiceIssueModeEnum;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\InvoicesModule\Models\Invoice\PaymentInvoiceStatusResolver;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
@@ -19,6 +20,7 @@ class InvoicesPresenter extends FrontendPresenter
 {
     public function __construct(
         private readonly InvoiceGenerator $invoiceGenerator,
+        private readonly InvoiceIssuer $invoiceIssuer,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly PaymentInvoiceStatusResolver $paymentInvoiceStatusResolver,
         private readonly InvoiceDetailsConfirmation $invoiceDetailsConfirmation,
@@ -38,7 +40,7 @@ class InvoicesPresenter extends FrontendPresenter
 
         if ($status->getIssueMode() === InvoiceIssueModeEnum::Electronic) {
             if ($status->isGeneratable()) {
-                $this->invoiceGenerator->createInvoice($user, $payment);
+                $this->invoiceIssuer->issue($payment);
             }
             $this->redirect('downloadInvoiceXml', $payment->id);
         }

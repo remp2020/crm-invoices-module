@@ -9,6 +9,7 @@ services:
 			- setTempDir('%tempRoot%/mpdf')
 	peppolInvoiceGenerator: Crm\InvoicesModule\Models\Generator\PeppolInvoiceGenerator
 	electronicInvoicingPolicy: Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy
+	invoiceIssuer: Crm\InvoicesModule\Models\Invoice\InvoiceIssuer
 	invoiceMailAttachments: Crm\InvoicesModule\Models\Invoice\InvoiceMailAttachments
 	receiptGenerator:
 		factory: Crm\InvoicesModule\Models\Generator\ReceiptGenerator
@@ -62,7 +63,7 @@ services:
 	- Crm\InvoicesModule\Forms\UserInvoiceFormFactory
 	- Crm\InvoicesModule\Gateways\ProformaInvoice
 	- Crm\InvoicesModule\Hermes\ZipInvoicesHandler
-	- Crm\InvoicesModule\Hermes\GenerateInvoiceHandler
+	- Crm\InvoicesModule\Hermes\IssueInvoiceHandler
 
 	- Crm\InvoicesModule\Scenarios\HasInvoiceCriteria
 

@@ -4,7 +4,6 @@ namespace Crm\InvoicesModule\Tests\Events;
 
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
 use Crm\InvoicesModule\Events\NewAddressHandler;
-use Crm\InvoicesModule\Hermes\GenerateInvoiceHandler;
 use Crm\InvoicesModule\Seeders\AddressTypesSeeder;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Models\PaymentItem\PaymentItemContainer;
@@ -22,6 +21,7 @@ use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
 use Tomaj\Hermes\Dispatcher;
 use Tomaj\Hermes\Driver\DriverInterface;
+use Tomaj\Hermes\Handler\HandlerInterface;
 use Tomaj\Hermes\MessageInterface;
 
 class NewAddressHandlerTest extends DatabaseTestCase
@@ -72,10 +72,10 @@ class NewAddressHandlerTest extends DatabaseTestCase
         $event = new NewAddressEvent($address, $admin = false);
 
         // set observer (mocked handler) to observe hermes handler
-        // whole GenerateInvoiceHandler is tested by separate class GenerateInvoiceHandlerTest
-        $generateInvoiceHandlerObserver = $this->createMock(GenerateInvoiceHandler::class);
+        // whole IssueInvoiceHandler is tested by separate class IssueInvoiceHandlerTest
+        $issueInvoiceHandlerObserver = $this->createMock(HandlerInterface::class);
         // handler should be received only once and should contain correct payment id
-        $generateInvoiceHandlerObserver->expects($this->once())
+        $issueInvoiceHandlerObserver->expects($this->once())
             ->method('handle')
             ->with(
                 $this->callback(function (MessageInterface $hermesMessage) use ($payment) {
@@ -97,7 +97,7 @@ class NewAddressHandlerTest extends DatabaseTestCase
         // register observer as hermes handler
         $this->dispatcher->registerHandler(
             'generate_invoice',
-            $generateInvoiceHandlerObserver,
+            $issueInvoiceHandlerObserver,
         );
 
         // handle league & hermes events
@@ -119,16 +119,16 @@ class NewAddressHandlerTest extends DatabaseTestCase
         $event = new NewAddressEvent($address);
 
         // set observer (mocked handler) to observe hermes handler
-        // whole GenerateInvoiceHandler is tested by separate class GenerateInvoiceHandlerTest
-        $generateInvoiceHandlerObserver = $this->createMock(GenerateInvoiceHandler::class);
+        // whole IssueInvoiceHandler is tested by separate class IssueInvoiceHandlerTest
+        $issueInvoiceHandlerObserver = $this->createMock(HandlerInterface::class);
         // handler shouldn't be called
-        $generateInvoiceHandlerObserver->expects($this->never())
+        $issueInvoiceHandlerObserver->expects($this->never())
             ->method('handle');
 
         // register observer as hermes handler
         $this->dispatcher->registerHandler(
             'generate_invoice',
-            $generateInvoiceHandlerObserver,
+            $issueInvoiceHandlerObserver,
         );
 
         // handle league & hermes events
@@ -149,16 +149,16 @@ class NewAddressHandlerTest extends DatabaseTestCase
         $event = new NewAddressEvent($address);
 
         // set observer (mocked handler) to observe hermes handler
-        // whole GenerateInvoiceHandler is tested by separate class GenerateInvoiceHandlerTest
-        $generateInvoiceHandlerObserver = $this->createMock(GenerateInvoiceHandler::class);
+        // whole IssueInvoiceHandler is tested by separate class IssueInvoiceHandlerTest
+        $issueInvoiceHandlerObserver = $this->createMock(HandlerInterface::class);
         // handler shouldn't be called
-        $generateInvoiceHandlerObserver->expects($this->never())
+        $issueInvoiceHandlerObserver->expects($this->never())
             ->method('handle');
 
         // register observer as hermes handler
         $this->dispatcher->registerHandler(
             'generate_invoice',
-            $generateInvoiceHandlerObserver,
+            $issueInvoiceHandlerObserver,
         );
 
         // handle league & hermes events

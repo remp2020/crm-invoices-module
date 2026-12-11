@@ -46,7 +46,7 @@ use Crm\InvoicesModule\Events\NewInvoiceEvent;
 use Crm\InvoicesModule\Events\PaymentStatusChangeHandler;
 use Crm\InvoicesModule\Events\PreNotificationEventHandler;
 use Crm\InvoicesModule\Events\ReceiptPreNotificationEventHandler;
-use Crm\InvoicesModule\Hermes\GenerateInvoiceHandler;
+use Crm\InvoicesModule\Hermes\IssueInvoiceHandler;
 use Crm\InvoicesModule\Hermes\ZipInvoicesHandler;
 use Crm\InvoicesModule\Scenarios\HasInvoiceCriteria;
 use Crm\InvoicesModule\Seeders\AddressTypesSeeder;
@@ -160,7 +160,7 @@ class InvoicesModule extends CrmModule
         );
         $dispatcher->registerHandler(
             'generate_invoice',
-            $this->getInstance(GenerateInvoiceHandler::class),
+            $this->getInstance(IssueInvoiceHandler::class),
         );
     }
 

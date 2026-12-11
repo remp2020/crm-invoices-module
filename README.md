@@ -185,7 +185,7 @@ electronicInvoicingPolicy:
         - setIssueDelay('3 days')
 ```
 
-Until `paid_at` + delay, `InvoiceGenerator::createInvoice()` throws `InvoicePendingConfirmationException` (a `PaymentNotInvoiceableException`) instead of issuing the invoice, unless the invoice details are confirmed (`InvoiceDetailsConfirmation`):
+Until `paid_at` + delay, `InvoiceIssuer::issue()` throws `InvoicePendingConfirmationException` (a `PaymentNotInvoiceableException`) instead of issuing the invoice, unless the invoice details are confirmed (`InvoiceDetailsConfirmation`):
 
 - the user saved the invoice details after the payment (`UserInvoiceFormFactory`, `ChangeInvoiceDetailsFormFactory`); such invoices are issued right away,
 - the payment is a recurrent charge and the company ID and DIČ of the invoice address match the invoice of the previous payment,
@@ -193,7 +193,18 @@ Until `paid_at` + delay, `InvoiceGenerator::createInvoice()` throws `InvoicePend
 
 `invoices:issue-pending-electronic` issues the invoices once the delay passes. Keep the invoiceable period (`generate_invoice_limit_from*` configs) longer than the delay, otherwise the invoices won't be issued at all.
 
-When electronic invoice is applicable, `InvoiceGenerator::renderInvoiceMailAttachments()` returns both XML and PDF attachments. The XML invoice is the legally binding document; the PDF is marked as a preview (watermark and `$isPreview` template variable).
+### PDF preview and email attachments
+
+`InvoiceMailAttachments::get()` returns invoice attachments of payment emails. PDF invoice is attached as PDF. Electronic invoice is delivered electronically, so nothing is attached by default. To attach its XML and/or PDF preview:
+
+```neon
+invoiceMailAttachments:
+    setup:
+        - allowElectronicInvoiceXml(true)
+        - allowElectronicInvoicePdfPreview(true)
+```
+
+If the stored XML can't be loaded, the email goes out without it (it's only a copy of the electronically delivered invoice).
 
 ## Components
 

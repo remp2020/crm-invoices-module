@@ -3,10 +3,10 @@
 namespace Crm\InvoicesModule\Commands;
 
 use Crm\ApplicationModule\Commands\DecoratedCommandTrait;
-use Crm\InvoicesModule\Models\Generator\InvoiceGenerator;
 use Crm\InvoicesModule\Models\Generator\InvoicePendingConfirmationException;
 use Crm\InvoicesModule\Models\Generator\PaymentNotInvoiceableException;
 use Crm\InvoicesModule\Models\Invoice\ElectronicInvoicingPolicy;
+use Crm\InvoicesModule\Models\Invoice\InvoiceIssuer;
 use Crm\PaymentsModule\Models\Payment\PaymentStatusEnum;
 use Crm\PaymentsModule\Repositories\PaymentsRepository;
 use Crm\UsersModule\Repositories\AddressesRepository;
@@ -26,7 +26,7 @@ final class IssuePendingElectronicInvoicesCommand extends Command
         private readonly ElectronicInvoicingPolicy $electronicInvoicingPolicy,
         private readonly PaymentsRepository $paymentsRepository,
         private readonly AddressesRepository $addressesRepository,
-        private readonly InvoiceGenerator $invoiceGenerator,
+        private readonly InvoiceIssuer $invoiceIssuer,
     ) {
         parent::__construct();
     }
@@ -76,7 +76,7 @@ final class IssuePendingElectronicInvoicesCommand extends Command
             }
 
             try {
-                $this->invoiceGenerator->createInvoice($payment->user, $payment);
+                $this->invoiceIssuer->issue($payment);
                 $issued++;
             } catch (InvoicePendingConfirmationException) {
                 $pending++;

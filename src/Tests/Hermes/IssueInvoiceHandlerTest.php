@@ -7,7 +7,7 @@ use Crm\ApplicationModule\Repositories\ConfigCategoriesRepository;
 use Crm\ApplicationModule\Repositories\ConfigsRepository;
 use Crm\ApplicationModule\Seeders\ConfigsSeeder;
 use Crm\ApplicationModule\Tests\DatabaseTestCase;
-use Crm\InvoicesModule\Hermes\GenerateInvoiceHandler;
+use Crm\InvoicesModule\Hermes\IssueInvoiceHandler;
 use Crm\InvoicesModule\Models\InvoiceNumber\InvoiceNumber;
 use Crm\InvoicesModule\Repositories\InvoiceItemsRepository;
 use Crm\InvoicesModule\Repositories\InvoiceNumbersRepository;
@@ -37,9 +37,9 @@ use Crm\UsersModule\Repositories\UsersRepository;
 use Nette\Database\Table\ActiveRow;
 use Nette\Utils\DateTime;
 
-class GenerateInvoiceHandlerTest extends DatabaseTestCase
+class IssueInvoiceHandlerTest extends DatabaseTestCase
 {
-    private GenerateInvoiceHandler $generateInvoiceHandler;
+    private IssueInvoiceHandler $issueInvoiceHandler;
 
     private InvoiceNumbersRepository $invoiceNumbersRepository;
     private InvoicesRepository $invoicesRepository;
@@ -92,7 +92,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
         $this->invoicesRepository = $this->getRepository(InvoicesRepository::class);
         $this->paymentsRepository = $this->getRepository(PaymentsRepository::class);
 
-        $this->generateInvoiceHandler = $this->inject(GenerateInvoiceHandler::class);
+        $this->issueInvoiceHandler = $this->inject(IssueInvoiceHandler::class);
     }
 
     public function testSuccess()
@@ -116,7 +116,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
 
         // *******************************************************************
         // test checks start here
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertTrue($result);
 
         // exactly one invoice number and one invoice exists
@@ -138,7 +138,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
 
         // *******************************************************************
         // test checks start here
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertFalse($result);
 
         // no invoices generated
@@ -149,7 +149,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
         $message = new HermesMessage('generate_invoice', [
             'payment_id' => null,
         ]);
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertFalse($result);
         // no invoice number or invoice generated
         $this->assertEquals(0, $this->invoiceNumbersRepository->totalCount());
@@ -170,7 +170,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
 
         // *******************************************************************
         // test checks start here
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertFalse($result);
 
         // no invoice number or invoice generated
@@ -208,7 +208,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
 
         // *******************************************************************
         // test checks start here
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertTrue($result);
 
         // no new invoice number or invoice generated
@@ -241,7 +241,7 @@ class GenerateInvoiceHandlerTest extends DatabaseTestCase
 
         // *******************************************************************
         // test checks start here
-        $result = $this->generateInvoiceHandler->handle($message);
+        $result = $this->issueInvoiceHandler->handle($message);
         $this->assertTrue($result);
 
         // no invoice number or invoice generated

@@ -24,6 +24,7 @@ final class InvoiceMailAttachments
 
     public function __construct(
         private readonly InvoiceGenerator $invoiceGenerator,
+        private readonly InvoiceIssuer $invoiceIssuer,
         private readonly PaymentsRepository $paymentsRepository,
     ) {
     }
@@ -39,7 +40,7 @@ final class InvoiceMailAttachments
     }
 
     /**
-     * Creates the invoice for the payment if it doesn't exist yet.
+     * Issues the invoice for the payment if it doesn't exist yet.
      *
      * @return array<array{file: string, content: string, mime_type: string}>
      * @throws PaymentNotInvoiceableException
@@ -49,7 +50,7 @@ final class InvoiceMailAttachments
     {
         $invoice = $payment->invoice;
         if (!$invoice) {
-            $invoice = $this->invoiceGenerator->createInvoice($payment->user, $payment);
+            $invoice = $this->invoiceIssuer->issue($payment);
             $payment = $this->paymentsRepository->find($payment->id);
         }
 
